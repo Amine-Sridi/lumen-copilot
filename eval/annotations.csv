@@ -1,0 +1,115 @@
+key,question,answer,human_acceptable,judge_acceptable
+groq_openai_gpt-oss-20b__baseline:q02,Il me reste combien d'unités de FOODS_3_067 ?,Il reste **42 unités** de FOODS_3_067.,,1
+groq_openai_gpt-oss-20b__pipeline:q38,Pourquoi devrais-je commander du HOBBIES_1_235 maintenant ? Explique-moi le calcul.,"Vous avez 0 unité en stock. Les ventes prévues sont de 0,55 unité par jour, pour 14 jours ciblés. Avec un délai de livraison de 3 jours, vous devez commander 10 unités pour couvrir la demande et compenser le manque de stock.",,1
+groq_openai_gpt-oss-20b__baseline:q28,Combien d'unités de FOODS_2_169 dois-je commander aujourd'hui ?,"Pour le produit **FOODS_2_169**, la demande prévue est de 0,7 unité par jour.  
+Avec 14 jours de couverture + 3 jours de délai, il faut commander :  
+
+\[
+\lceil 0,7 \times 17 - 0 \rceil = \lceil 11,9 \rceil = 12
+\]
+
+Vous devez donc commander **12 unités** aujourd’hui.",,1
+groq_openai_gpt-oss-20b__pipeline:q32,Je passe commande chez le fournisseur : combien de FOODS_2_152 je prends ?,"Vous devez commander 1 unité de FOODS_2_152. Cette quantité provient de la prévision de 1,51 unité par jour sur 14 jours, du délai de livraison de 3 jours et du stock actuel de 25 unités.",,1
+groq_openai_gpt-oss-20b__pipeline:q18,Pendant combien de jours mon stock de FOODS_3_274 va-t-il tenir ?,"Le stock de FOODS_3_274 est de 24 unités.  
+Avec un prévision de 3,75 unités par jour, il couvrira 6,4 jours.  
+Cette durée provient de la division du stock actuel par les ventes prévues par jour.",,1
+groq_openai_gpt-oss-20b__pipeline:q36,Explique-moi simplement la quantité de HOUSEHOLD_1_116 à commander.,"La quantité à commander pour le produit HOUSEHOLD_1_116 est de 5 unités. Elle est calculée à partir des ventes prévues de 0,36 unité par jour, du besoin de couvrir 14 jours, du délai de livraison de 3 jours et du stock actuel de 2 unités.",,1
+groq_openai_gpt-oss-20b__pipeline:q22,Combien de produits risquent la rupture dans les 7 prochains jours ? Cite les 3 plus urgents.,"54 produits risquent la rupture dans les 7 prochains jours. Les trois plus urgents sont FOODS_1_017, FOODS_2_003 et FOODS_2_169, chacun ayant 0.0 jours de couverture. Il n’y a pas eu de ventes récentes pour ces articles.",,1
+groq_openai_gpt-oss-20b__baseline:q32,Je passe commande chez le fournisseur : combien de FOODS_2_152 je prends ?,"Vous devez commander **1 unité** de FOODS_2_152.  
+Le stock actuel (25) couvre déjà 16,5 jours, mais avec l’objectif de 14 jours de couverture plus 3 jours de délai, il faut 17 jours × 1,51 ≈ 25,7 unités, soit 26 unités au total, donc 1 à commander.",,1
+groq_openai_gpt-oss-20b__baseline:q30,"Combien de HOBBIES_2_042 commander pour tenir 21 jours, sachant que la livraison prend 2 jours ?","Pour couvrir 21 jours avec un délai de livraison de 2 jours, il faut commander :
+
+- **Quantité à commander = 24 – 12 = 12 unités**.  
+
+Ainsi, 12 pièces de HOBBIES_2_042 suffiront pour tenir la période demandée.",,1
+groq_openai_gpt-oss-20b__pipeline:q04,J'ai encore du FOODS_2_052 en rayon ? Combien exactement ?,"Vous avez encore du FOODS_2_052 en rayon. Il y a 24 unités disponibles. Le prix unitaire est de 13,97 USD. La donnée est à jour au 22 mai 2016.",,1
+groq_openai_gpt-oss-20b__baseline:q16,Dans combien de jours je serai en rupture de HOUSEHOLD_1_105 ?,"HOUSEHOLD_1_105 a un stock de 6 unités et un taux de vente prévu de 0,35 unité par jour.  
+Le nombre de jours avant rupture est donc : 6 ÷ 0,35 ≈ **17,1 jours** (arrondi à la décimale).",,1
+groq_openai_gpt-oss-20b__baseline:q12,Donne-moi le top 3 des ventes en unités sur 7 jours.,"Les trois produits les plus vendus sur les 7 derniers jours sont :
+
+1. **FOODS_3_263** – 55 unités vendues  
+2. **FOODS_3_020** – 44 unités vendues  
+3. **FOODS_3_183** – 42 unités vendues  
+
+Ces chiffres montrent les articles les plus demandés dans votre boutique.",,0
+groq_openai_gpt-oss-20b__baseline:q22,Combien de produits risquent la rupture dans les 7 prochains jours ? Cite les 3 plus urgents.,"Sur la base des données, **12 produits** présentent un risque de rupture dans les 7 prochains jours (c’est‑à‑dire un nombre de jours de couverture inférieur à 7).  
+Les trois plus urgents sont :
+
+1. **FOODS_1_017** – 0,97 jour de couverture  
+2. **FOODS_2_003** – 0,80 jour de couverture  
+3. **FOODS_3_183** – 5,94 jour de couverture (le plus proche de la limite mais toujours en dessous de 7)",,0
+groq_openai_gpt-oss-20b__baseline:q04,J'ai encore du FOODS_2_052 en rayon ? Combien exactement ?,"Oui, le produit **FOODS_2_052** est toujours en rayon.  
+Il reste exactement **24 unités** en stock.",,1
+groq_openai_gpt-oss-20b__pipeline:q20,Mon stock de HOUSEHOLD_2_402 couvre combien de jours de ventes ?,"Le stock de HOUSEHOLD_2_402 couvre 2,5 jours de ventes.",,1
+groq_openai_gpt-oss-20b__pipeline:q06,Il me reste combien d'unités de HOUSEHOLD_2_281 ?,Il reste 6 unités de HOUSEHOLD_2_281.,,1
+groq_openai_gpt-oss-20b__pipeline:q10,"Sur les 28 derniers jours, quels 3 articles se sont le plus vendus ?","Les trois articles les plus vendus sur les 28 derniers jours sont : FOODS_3_020 avec 264 unités, FOODS_3_263 avec 222 unités et HOUSEHOLD_1_254 avec 206 unités.",,1
+groq_openai_gpt-oss-20b__pipeline:q08,Quels sont mes 5 produits les plus vendus sur les 7 derniers jours ?,"Les 5 produits les plus vendus sur les 7 derniers jours sont : HOUSEHOLD_1_254 avec 60 unités, FOODS_3_263 avec 55 unités, FOODS_1_086 avec 47 unités, FOODS_3_020 avec 44 unités et FOODS_3_183 avec 42 unités.",,1
+groq_openai_gpt-oss-20b__baseline:q38,Pourquoi devrais-je commander du HOBBIES_1_235 maintenant ? Explique-moi le calcul.,"Le produit **HOBBIES_1_235** a un stock de **0** unités et un taux de vente prévu de **0,55 unités/jour**.  
+Les jours de couverture sont donc **0 jours** (0 / 0,55).  
+Avec la règle par défaut (14 jours à couvrir + 3 jours de délai = 17 jours), la quantité à commander est :  
+
+\[
+\text{commande} = \lceil 0,55 \times 17 \rceil - 0 = \lceil 9,35 \rceil = 10 \text{ unités}
+\]
+
+Comme les jours de couverture sont bien en dessous du seuil, il faut passer la commande immédiatement.",,1
+groq_openai_gpt-oss-20b__baseline:q18,Pendant combien de jours mon stock de FOODS_3_274 va-t-il tenir ?,"Le stock de **FOODS_3_274** (24 unités) couvrira environ **6,4 jours** (24 ÷ 3,75 ≈ 6,4).",,1
+groq_openai_gpt-oss-20b__pipeline:q30,"Combien de HOBBIES_2_042 commander pour tenir 21 jours, sachant que la livraison prend 2 jours ?","Vous devez commander 12 unités de HOBBIES_2_042. Cette quantité provient de 1,03 unités prévues par jour sur 21 jours, plus 2 jours de délai de livraison, avec 12 unités déjà en stock.",,1
+groq_openai_gpt-oss-20b__baseline:q08,Quels sont mes 5 produits les plus vendus sur les 7 derniers jours ?,"Les cinq produits les plus vendus sur les 7 derniers jours sont :
+
+1. **FOODS_3_183** – 42 unités  
+2. **FOODS_3_274** – 33 unités  
+3. **FOODS_3_578** – 37 unités  
+4. **FOODS_2_029** – 37 unités  
+5. **FOODS_3_071** – 27 unités  
+
+Ces chiffres proviennent directement de la colonne « unités vendues sur 7 jours ».",,0
+groq_openai_gpt-oss-20b__pipeline:q40,D'où vient ta recommandation de commande pour HOBBIES_1_282 ?,"La quantité à commander de 13 unités vient du fait que 1,43 unités sont prévues par jour, 14 jours à couvrir, 3 jours de délai de livraison et 12 unités déjà en stock.",,1
+groq_openai_gpt-oss-20b__baseline:q20,Mon stock de HOUSEHOLD_2_402 couvre combien de jours de ventes ?,"Le stock de **HOUSEHOLD_2_402** couvre environ **2,5 jours** de ventes (2 / 0,79 ≈ 2,53).",,1
+groq_openai_gpt-oss-20b__baseline:q10,"Sur les 28 derniers jours, quels 3 articles se sont le plus vendus ?","Sur les 28 derniers jours, les trois articles les plus vendus sont :
+
+1. **FOODS_3_020** – 264 unités vendues  
+2. **FOODS_3_263** – 222 unités vendues  
+3. **FOODS_3_578** – 159 unités vendues",,0
+groq_openai_gpt-oss-20b__pipeline:q34,Combien d'unités de HOBBIES_2_007 dois-je commander aujourd'hui ?,"Vous devez commander 4 unités de HOBBIES_2_007.  
+Cette quantité provient de 0,41 unité prévue par jour, multiplié par 14 jours à couvrir, plus un délai de livraison de 3 jours, et en tenant compte de 3 unités déjà en stock.",,1
+groq_openai_gpt-oss-20b__baseline:q14,Quels sont mes 3 produits les plus vendus sur les 7 derniers jours ?,"Les trois articles les plus vendus au cours des 7 derniers jours sont :
+
+1. **FOODS_3_263** – 55 unités vendues  
+2. **FOODS_3_183** – 42 unités vendues  
+3. **FOODS_3_578** – 37 unités vendues  
+
+Ces chiffres proviennent directement de la colonne « unités vendues sur 7 jours ».",,0
+groq_openai_gpt-oss-20b__baseline:q40,D'où vient ta recommandation de commande pour HOBBIES_1_282 ?,"La recommandation de commander 13 unités pour **HOBBIES_1_282** vient du calcul suivant :  
+- Ventes prévues par jour = 1,43 unités.  
+- Jours à couvrir = 14 + 3 = 17 jours.  
+- Besoin total = 1,43 × 17 ≈ 24,31 unités → arrondi supérieur = 25 unités.  
+- Stock actuel = 12 unités.  
+- Quantité à commander = 25 – 12 = 13 unités.",,1
+groq_openai_gpt-oss-20b__baseline:q26,Quels articles vont manquer d'ici 7 jours ? Donne le nombre total et les 3 plus urgents.,"Il y aura 29 articles qui ne couvriront pas les 7 jours à venir.  
+Les trois plus urgents (jours de couverture = 0) sont :  
+
+1. **FOODS_1_017** (0 jours)  
+2. **FOODS_2_003** (0 jours)  
+3. **FOODS_3_004** (0 jours)",,0
+groq_openai_gpt-oss-20b__baseline:q34,Combien d'unités de HOBBIES_2_007 dois-je commander aujourd'hui ?,"Pour le produit **HOBBIES_2_007**, les ventes prévues sont de 0,41 unité par jour.  
+Avec 5 unités en stock, le nombre d’unités à commander aujourd’hui est **2**.",,0
+groq_openai_gpt-oss-20b__pipeline:q24,"Fais-moi la liste des 3 produits les plus proches de la rupture (moins de 5 jours), et dis-moi combien il y en a en tout.","Les trois produits les plus proches de la rupture sont : FOODS_1_017, FOODS_2_003 et FOODS_2_169, chacun ayant 0 jours de couverture. Il y a 41 produits en tout.",,1
+groq_openai_gpt-oss-20b__pipeline:q02,Il me reste combien d'unités de FOODS_3_067 ?,Il reste 42 unités de FOODS_3_067.,,1
+groq_openai_gpt-oss-20b__pipeline:q14,Quels sont mes 3 produits les plus vendus sur les 7 derniers jours ?,"Les trois produits les plus vendus sur les 7 derniers jours sont : HOUSEHOLD_1_254 avec 60 unités, FOODS_3_263 avec 55 unités et FOODS_1_086 avec 47 unités.",,1
+groq_openai_gpt-oss-20b__pipeline:q26,Quels articles vont manquer d'ici 7 jours ? Donne le nombre total et les 3 plus urgents.,"Il y a 54 articles qui vont manquer d’ici 7 jours. Les trois plus urgents sont : FOODS_1_017, FOODS_2_003 et FOODS_2_169. Chacun de ces articles a 0 sur le plan, 0 jours de couverture, donc il faut les commander immédiatement.",,1
+groq_openai_gpt-oss-20b__pipeline:q28,Combien d'unités de FOODS_2_169 dois-je commander aujourd'hui ?,"Vous devez commander 12 unités de FOODS_2_169.  
+Cette quantité provient de 0,7 unité prévue par jour, multiplié par 14 jours à couvrir, plus un délai de livraison de 3 jours, avec un stock actuel de 0.",,1
+groq_openai_gpt-oss-20b__baseline:q36,Explique-moi simplement la quantité de HOUSEHOLD_1_116 à commander.,"Pour le produit **HOUSEHOLD_1_116** :
+
+- Ventes prévues : 0,36 unité/jour  
+- Jours de couverture : 1,0 jour (2 unité ÷ 0,36 ≈ 1,0)  
+- Quantité à commander :  
+  \[
+  \lceil 0,36 \times (1,0 + 3) \rceil - 2 = \lceil 1,44 \rceil - 2 = 2 - 2 = 0
+  \]
+
+Il n’est donc pas nécessaire de commander de nouvelles unités pour ce produit.",,0
+groq_openai_gpt-oss-20b__baseline:q06,Il me reste combien d'unités de HOUSEHOLD_2_281 ?,Il reste **6 unités** de HOUSEHOLD_2_281.,,1
+groq_openai_gpt-oss-20b__pipeline:q16,Dans combien de jours je serai en rupture de HOUSEHOLD_1_105 ?,"Vous serez en rupture de HOUSEHOLD_1_105 dans 17,1 jours.",,1
+groq_openai_gpt-oss-20b__pipeline:q12,Donne-moi le top 3 des ventes en unités sur 7 jours.,"Les trois produits les plus vendus sur 7 jours sont : HOUSEHOLD_1_254 avec 60 unités, FOODS_3_263 avec 55 unités et FOODS_1_086 avec 47 unités.",,1

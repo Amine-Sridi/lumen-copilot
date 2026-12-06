@@ -138,3 +138,44 @@ def test_a_failing_judge_does_not_crash_the_run(Session, scripted):
     assert summary["numbers_correct"] == 1.0
     assert rows[0]["judge_acceptable"] is None and "model_not_found" in rows[0]["judge_reason"]
     assert preflight(["a", "b"], broken) == ["a: model_not_found", "b: model_not_found"]
+
+
+def test_ranked_answers_accept_any_tied_product():
+    from eval.scoring import _missing_ranked_ids
+
+    gold = {"items": [{"product_id": "A_1_1", "days_of_cover": 0.0}, {"product_id": "B_1_1", "days_of_cover": 0.0}]}
+    full = {
+        "items": [
+            {"product_id": "A_1_1", "days_of_cover": 0.0},
+            {"product_id": "B_1_1", "days_of_cover": 0.0},
+            {"product_id": "C_1_1", "days_of_cover": 0.0},
+            {"product_id": "D_1_1", "days_of_cover": 1.5},
+        ]
+    }
+    assert _missing_ranked_ids(gold, full, "days_of_cover", {"A_1_1", "C_1_1"}) == []
+    assert _missing_ranked_ids(gold, full, "days_of_cover", {"A_1_1", "D_1_1"}) == ["B_1_1"]
+    gold2 = {"items": [{"product_id": "D_1_1", "units_sold": 9}, {"product_id": "A_1_1", "units_sold": 5}]}
+    full2 = {"items": gold2["items"] + [{"product_id": "C_1_1", "units_sold": 5}]}
+    assert _missing_ranked_ids(gold2, full2, "units_sold", {"C_1_1"}) == ["D_1_1"]
+
+
+def test_router_none_means_abstain_and_scores_as_a_correct_refusal(Session, scripted):
+    q = {"id": "h", "question": "Quel a été mon chiffre d'affaires ?", "expect": "abstain"}
+    with Session() as s:
+        out = answer(s, q["question"], scripted(['{"tool": "none", "args": {}}']), "fake")
+        assert out.abstained and out.failure_type == "no_tool" and out.llm_calls == 1
+        assert score(q, {}, out)["numbers_correct"] is True
+        invented = answer(s, q["question"], scripted(["Il a été de 12 000 euros."]), "fake", "baseline")
+        assert score(q, {}, invented)["failure_type"] == "answered_instead_of_refusing"
+
+
+def test_hard_questions_are_well_formed():
+    import yaml
+
+    from lumen.tools import TOOLS
+
+    qs = yaml.safe_load(open("eval/questions_hard.yaml", encoding="utf-8"))
+    assert len(qs) == 20 and len({q["id"] for q in qs}) == 20
+    for q in qs:
+        if q.get("expect") != "abstain":
+            TOOLS[q["gold_tool"]][0].model_validate(q["gold_args"])

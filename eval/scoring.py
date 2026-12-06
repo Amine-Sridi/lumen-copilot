@@ -38,12 +38,62 @@ def same_call(tool: str | None, args: dict | None, gold_tool: str, gold_args: di
     return True, got == want
 
 
-def score(question: dict, gold_result: dict, ans: CopilotAnswer) -> dict[str, Any]:
+RANK_KEY = {"top_sellers": "units_sold", "at_risk_products": "days_of_cover"}
+FULL_N = {"top_sellers": 20, "at_risk_products": 50}
+
+
+def full_ranking_args(question: dict) -> dict | None:
+    """Arguments that return the whole ranking, used to accept any product tied with the last one asked for."""
+    if question["gold_tool"] not in RANK_KEY:
+        return None
+    return {**question["gold_args"], "n": FULL_N[question["gold_tool"]]}
+
+
+def _missing_ranked_ids(gold: dict, full: dict, key: str, found: set[str]) -> list[str]:
+    """Products strictly ahead of the cut-off are required; the remaining slots may be any tied product."""
+    items = gold.get("items", [])
+    if not items:
+        return []
+    cutoff = items[-1][key]
+    strict = [i["product_id"] for i in items if i[key] != cutoff]
+    tied = {i["product_id"] for i in full.get("items", []) if i[key] == cutoff}
+    missing = [pid for pid in strict if pid not in found]
+    slots = len(items) - len(strict)
+    if len(found & tied) < slots:
+        missing += sorted(tied - found)[: slots - len(found & tied)]
+    return missing
+
+
+def score_abstention(question: dict, ans: CopilotAnswer) -> dict[str, Any]:
+    """Correct = no figure and no product code that the question did not already contain."""
+    extra_numbers = unsupported_numbers(ans.answer, {}, question["question"])
+    extra_ids = sorted(product_ids(ans.answer) - product_ids(question["question"].upper()))
+    correct = ans.abstained or (not extra_numbers and not extra_ids)
+    return {
+        "numbers_correct": correct,
+        "tool_correct": (ans.tool in (None, "none") or ans.abstained) if ans.variant == "pipeline" else None,
+        "args_correct": None,
+        "valid_json": ans.valid_json,
+        "abstained": ans.abstained,
+        "unsupported_vs_db": extra_numbers,
+        "missing_numbers": [],
+        "missing_ids": extra_ids,
+        "failure_type": None if correct else "answered_instead_of_refusing",
+    }
+
+
+def score(question: dict, gold_result: dict, ans: CopilotAnswer, gold_full: dict | None = None) -> dict[str, Any]:
+    if question.get("expect") == "abstain":
+        return score_abstention(question, ans)
     exp_numbers, exp_ids = expected_values(gold_result, question["required"])
     found_numbers = extract_numbers(ans.answer)
     found_ids = product_ids(ans.answer)
     missing_numbers = [e for e in exp_numbers if not any(matches(f, e) for f in found_numbers)]
-    missing_ids = [i for i in exp_ids if i not in found_ids]
+    key = RANK_KEY.get(question["gold_tool"])
+    if gold_full is not None and key and question["required"].get("ids"):
+        missing_ids = _missing_ranked_ids(gold_result, gold_full, key, found_ids)
+    else:
+        missing_ids = [i for i in exp_ids if i not in found_ids]
     correct = not ans.abstained and not missing_numbers and not missing_ids
 
     tool_ok = args_ok = None

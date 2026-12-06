@@ -1,0 +1,80 @@
+[
+  {
+    "model": "groq/openai/gpt-oss-120b",
+    "variant": "pipeline",
+    "summary": {
+      "n": 20,
+      "numbers_correct": 1.0,
+      "tool_correct": 1.0,
+      "args_correct": 1.0,
+      "valid_json_first_try": 1.0,
+      "abstained": 0.0,
+      "with_unsupported_number": 0.0,
+      "judge_acceptable": null,
+      "provider_errors": 0,
+      "median_latency_s": 0.86,
+      "cost_usd_per_1000": 0.0,
+      "failures": {}
+    }
+  },
+  {
+    "model": "groq/openai/gpt-oss-120b",
+    "variant": "baseline",
+    "summary": {
+      "n": 20,
+      "numbers_correct": 0.65,
+      "tool_correct": null,
+      "args_correct": null,
+      "valid_json_first_try": null,
+      "abstained": 0.0,
+      "with_unsupported_number": 0.65,
+      "judge_acceptable": null,
+      "provider_errors": 0,
+      "median_latency_s": 0.72,
+      "cost_usd_per_1000": 0.0,
+      "failures": {
+        "missing_product": 4,
+        "wrong_or_missing_number": 3
+      }
+    }
+  },
+  {
+    "model": "groq/openai/gpt-oss-20b",
+    "variant": "pipeline",
+    "summary": {
+      "n": 20,
+      "numbers_correct": 1.0,
+      "tool_correct": 1.0,
+      "args_correct": 0.95,
+      "valid_json_first_try": 1.0,
+      "abstained": 0.0,
+      "with_unsupported_number": 0.0,
+      "judge_acceptable": 1.0,
+      "provider_errors": 0,
+      "median_latency_s": 0.69,
+      "cost_usd_per_1000": 0.0,
+      "failures": {}
+    }
+  },
+  {
+    "model": "groq/openai/gpt-oss-20b",
+    "variant": "baseline",
+    "summary": {
+      "n": 20,
+      "numbers_correct": 0.55,
+      "tool_correct": null,
+      "args_correct": null,
+      "valid_json_first_try": null,
+      "abstained": 0.0,
+      "with_unsupported_number": 0.7,
+      "judge_acceptable": 0.579,
+      "provider_errors": 0,
+      "median_latency_s": 0.69,
+      "cost_usd_per_1000": 0.0,
+      "failures": {
+        "missing_product": 6,
+        "wrong_or_missing_number": 3
+      }
+    }
+  }
+]

@@ -29,7 +29,7 @@ from lumen.tools import TOOLS, ToolError, run_tool, tool_catalog
 
 ABSTAIN = "Je ne peux pas répondre de façon fiable à cette question avec les données disponibles."
 
-ToolName = Literal["get_stock", "top_sellers", "days_of_cover", "at_risk_products", "reorder_suggestion"]
+ToolName = Literal["get_stock", "top_sellers", "days_of_cover", "at_risk_products", "reorder_suggestion", "none"]
 
 
 class ToolCall(BaseModel):
@@ -78,7 +78,8 @@ def route(question: str, chat: ChatFn, model: str, out: CopilotAnswer) -> ToolCa
         out.llm_calls += 1
         try:
             call = ToolCall.model_validate(_parse_json(r.text))
-            TOOLS[call.tool][0].model_validate(call.args)
+            if call.tool != "none":
+                TOOLS[call.tool][0].model_validate(call.args)
             return call
         except (ValueError, ValidationError) as e:
             out.valid_json = False
@@ -121,6 +122,9 @@ def answer_pipeline(s: Session, question: str, chat: ChatFn, model: str) -> Copi
         out.abstained, out.failure_type = True, "invalid_json"
         return out
     out.tool, out.args = call.tool, call.args
+    if call.tool == "none":  # the router found no tool that answers: say so rather than guess
+        out.abstained, out.failure_type = True, "no_tool"
+        return out
     try:
         out.result = run_tool(s, call.tool, call.args)
     except (ToolError, ValidationError) as e:

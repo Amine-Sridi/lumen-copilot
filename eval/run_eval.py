@@ -23,7 +23,7 @@ from typing import Any
 import yaml
 
 from eval.judge import judge
-from eval.scoring import score
+from eval.scoring import full_ranking_args, score
 from lumen.copilot import answer
 from lumen.db import EvalRun, EvalScore, make_session_factory
 from lumen.llm import ChatFn, litellm_chat
@@ -32,8 +32,8 @@ from lumen.tools import run_tool
 QUESTIONS = Path("eval/questions.yaml")
 
 
-def load_questions(split: str) -> list[dict]:
-    qs = yaml.safe_load(QUESTIONS.read_text(encoding="utf-8"))
+def load_questions(split: str, path: Path = QUESTIONS) -> list[dict]:
+    qs = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     return [q for q in qs if split == "all" or q["split"] == split]
 
 
@@ -79,10 +79,14 @@ def run_one(
     rows = []
     with Session() as s:
         for q in questions:
-            gold = run_tool(s, q["gold_tool"], q["gold_args"])
+            if q.get("expect") == "abstain":
+                gold, full_args = {}, None
+            else:
+                gold, full_args = run_tool(s, q["gold_tool"], q["gold_args"]), full_ranking_args(q)
+            gold_full = run_tool(s, q["gold_tool"], full_args) if full_args else None
             try:
                 ans = answer(s, q["question"], chat, model, variant)
-                row = {**ans.to_dict(), **score(q, gold, ans)}
+                row = {**ans.to_dict(), **score(q, gold, ans, gold_full)}
             except Exception as e:  # a provider error is a failed answer, not a crashed run
                 row = {
                     "answer": "",
@@ -179,7 +183,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--models", required=True, help="Comma-separated LiteLLM model strings")
     parser.add_argument("--variants", default="pipeline,baseline")
-    parser.add_argument("--split", default="test", choices=["dev", "test", "all"])
+    parser.add_argument("--split", default="test", choices=["dev", "test", "hard", "all"])
+    parser.add_argument("--questions", type=Path, default=QUESTIONS, help="Question file (eval/questions_hard.yaml)")
+    parser.add_argument("--tag", default="", help="Suffix for results/llm_benchmark<_tag>.md")
     parser.add_argument("--judge-model", default=None)
     parser.add_argument("--sleep", type=float, default=0.0, help="Pause between questions (free-tier rate limits)")
     parser.add_argument("--out", type=Path, default=Path("results"))
@@ -190,7 +196,7 @@ def main() -> None:
     args = parser.parse_args()
 
     Session = make_session_factory()
-    questions = load_questions(args.split)[: args.limit]
+    questions = load_questions(args.split, args.questions)[: args.limit]
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     run_dir = args.out / "eval_runs" / stamp
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -222,13 +228,14 @@ def main() -> None:
             with (run_dir / name).open("w", encoding="utf-8") as f:
                 for row in rows:
                     f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
-            results.append({"model": model, "variant": variant, "summary": summary})
+            results.append({"model": model, "variant": variant, "judge_model": args.judge_model, "summary": summary})
             print(json.dumps(summary, ensure_ascii=False), flush=True)
 
     (run_dir / "summary.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
     md = benchmark_markdown(results, args.split, args.judge_model)
-    (args.out / "llm_benchmark.md").write_text(md, encoding="utf-8")
-    (args.out / "llm_benchmark.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
+    suffix = f"_{args.tag}" if args.tag else ""
+    (args.out / f"llm_benchmark{suffix}.md").write_text(md, encoding="utf-8")
+    (args.out / f"llm_benchmark{suffix}.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
     print(md)
 
     if args.fail_under is not None:

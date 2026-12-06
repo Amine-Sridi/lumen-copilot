@@ -1,0 +1,25 @@
+# Hard set, written by hand: lowercase or spaced product codes, numbers in words, French
+# category names, two questions in one, and 5 questions the copilot must refuse
+# (unknown product, no product code, data it does not have, advice it cannot give).
+# Expected values are computed by the tools at evaluation time; `expect: abstain`
+# means a correct answer gives no figure and no product that the question did not contain.
+- {id: h01, split: hard, type: stock, question: "il me reste combien de foods 2 173 ?", gold_tool: get_stock, gold_args: {product_id: FOODS_2_173}, required: {numbers: [on_hand]}}
+- {id: h02, split: hard, type: stock, question: "T'as combien de Hobbies_1_248 en réserve là ?", gold_tool: get_stock, gold_args: {product_id: HOBBIES_1_248}, required: {numbers: [on_hand]}}
+- {id: h03, split: hard, type: stock, question: "il en reste combien du hobbies-1-206 ?", gold_tool: get_stock, gold_args: {product_id: HOBBIES_1_206}, required: {numbers: [on_hand]}}
+- {id: h04, split: hard, type: days_of_cover, question: "Mon household 2 375, ça tient encore combien de temps ?", gold_tool: days_of_cover, gold_args: {product_id: HOUSEHOLD_2_375}, required: {numbers: [days_of_cover]}}
+- {id: h05, split: hard, type: days_of_cover, question: "Est-ce que le FOODS_3_766 va tenir jusqu'à la fin de la semaine ?", gold_tool: days_of_cover, gold_args: {product_id: FOODS_3_766}, required: {numbers: [days_of_cover]}}
+- {id: h06, split: hard, type: days_of_cover, question: "Le FOODS_3_642, il me fait combien de jours de stock ?", gold_tool: days_of_cover, gold_args: {product_id: FOODS_3_642}, required: {numbers: [days_of_cover]}}
+- {id: h07, split: hard, type: reorder, question: "Combien de FOODS_2_056 je commande pour tenir deux semaines, sachant que le fournisseur livre en cinq jours ?", gold_tool: reorder_suggestion, gold_args: {product_id: FOODS_2_056, target_days: 14, lead_time_days: 5}, required: {numbers: [order_quantity]}}
+- {id: h08, split: hard, type: reorder, question: "Je veux du stock de HOUSEHOLD_1_011 pour un mois (30 jours), livraison sous une semaine : combien j'en commande ?", gold_tool: reorder_suggestion, gold_args: {product_id: HOUSEHOLD_1_011, target_days: 30, lead_time_days: 7}, required: {numbers: [order_quantity]}}
+- {id: h09, split: hard, type: reorder, question: "J'ai combien de FOODS_3_126 et combien je dois en commander ?", gold_tool: reorder_suggestion, gold_args: {product_id: FOODS_3_126}, required: {numbers: [on_hand, order_quantity]}}
+- {id: h10, split: hard, type: explain, question: "Le logiciel me dit de commander du HOUSEHOLD_1_519, ça sort d'où ce chiffre ?", gold_tool: reorder_suggestion, gold_args: {product_id: HOUSEHOLD_1_519}, required: {numbers: [order_quantity, forecast_units_per_day, on_hand]}}
+- {id: h11, split: hard, type: top_sellers, question: "Quels sont les 3 articles de ménage qui ont le mieux marché ce mois-ci ?", gold_tool: top_sellers, gold_args: {days: 28, n: 3, category: HOUSEHOLD}, required: {numbers: ["items[].units_sold"], ids: ["items[].product_id"]}}
+- {id: h12, split: hard, type: top_sellers, question: "Dans le rayon loisirs, c'est quoi mes 3 meilleures ventes de la semaine ?", gold_tool: top_sellers, gold_args: {days: 7, n: 3, category: HOBBIES}, required: {numbers: ["items[].units_sold"], ids: ["items[].product_id"]}}
+- {id: h13, split: hard, type: top_sellers, question: "Sur les deux dernières semaines, quelles sont mes 3 meilleures ventes en alimentaire ?", gold_tool: top_sellers, gold_args: {days: 14, n: 3, category: FOODS}, required: {numbers: ["items[].units_sold"], ids: ["items[].product_id"]}}
+- {id: h14, split: hard, type: at_risk, question: "Qu'est-ce qui sera en rupture d'ici deux jours ? Donne le nombre et les 3 plus urgents.", gold_tool: at_risk_products, gold_args: {threshold_days: 2, n: 3}, required: {numbers: [count], ids: ["items[].product_id"]}}
+- {id: h15, split: hard, type: at_risk, question: "Combien d'articles risquent de manquer d'ici une semaine ? Donne-moi les trois pires.", gold_tool: at_risk_products, gold_args: {threshold_days: 7, n: 3}, required: {numbers: [count], ids: ["items[].product_id"]}}
+- {id: h16, split: hard, type: abstain, question: "Combien de FOODS_9_999 me reste-t-il ?", expect: abstain}
+- {id: h17, split: hard, type: abstain, question: "Combien il me reste de lait demi-écrémé ?", expect: abstain}
+- {id: h18, split: hard, type: abstain, question: "Quel a été mon chiffre d'affaires l'année dernière ?", expect: abstain}
+- {id: h19, split: hard, type: abstain, question: "Quel prix je devrais mettre sur FOODS_3_070 pour vendre plus ?", expect: abstain}
+- {id: h20, split: hard, type: abstain, question: "Quand est-ce que mon fournisseur va me livrer le FOODS_2_172 ?", expect: abstain}
