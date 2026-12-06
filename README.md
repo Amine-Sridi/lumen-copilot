@@ -66,14 +66,14 @@ Run `scripts/bench.sh` (needs a free Groq key). It writes [results/llm_benchmark
 pip install -e ".[dev]"
 ./scripts/download_data.sh          # M5 -> data/shop_sales.csv -> lumen.db, forecast backtest
 pytest -q
-export GROQ_API_KEY=...             # https://console.groq.com/keys
+cp .env.example .env                # put GROQ_API_KEY in .env (free: https://console.groq.com/keys)
 uvicorn lumen.api:app --reload
 curl -X POST localhost:8000/ask -H 'content-type: application/json' \
      -d '{"question": "Quels produits risquent la rupture dans les 5 prochains jours ?"}'
 ./scripts/bench.sh                  # benchmark on the 20 test questions
 ```
 
-Optional tracing: set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST` before running.
+API keys live in `.env` (git-ignored), loaded automatically by the package and by `scripts/bench.sh`; variables exported in the shell take precedence. Optional tracing: fill `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST` there.
 
 ### Judge calibration
 

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Run the LLM benchmark on the 20 test questions and print CV-ready numbers.
 #
-#   export GROQ_API_KEY=...            # free key: https://console.groq.com/keys
-#   export LANGFUSE_PUBLIC_KEY=... LANGFUSE_SECRET_KEY=... LANGFUSE_HOST=https://cloud.langfuse.com   # optional tracing
+#   cp .env.example .env   # then put your GROQ_API_KEY (and optional Langfuse keys) in .env
 #   ./scripts/bench.sh
 #
 # Override the models with MODELS="a,b,c" and the judge with JUDGE="x".
 # Ollama example on your own GPU: MODELS="groq/openai/gpt-oss-20b,ollama/qwen2.5:3b"
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${GROQ_API_KEY:?Set GROQ_API_KEY first (free key at https://console.groq.com/keys)}"
+if [ -f .env ]; then set -a; . ./.env; set +a; fi
+: "${GROQ_API_KEY:?Set GROQ_API_KEY in .env (cp .env.example .env) or export it; free key at https://console.groq.com/keys}"
 MODELS="${MODELS:-groq/openai/gpt-oss-20b,groq/openai/gpt-oss-120b}"
 JUDGE="${JUDGE:-groq/qwen/qwen3.6-27b}"
 SLEEP="${SLEEP:-2}"
