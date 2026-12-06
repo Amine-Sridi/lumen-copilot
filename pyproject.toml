@@ -1,0 +1,38 @@
+[project]
+name = "lumen-copilot"
+version = "0.1.0"
+description = "LLM stock copilot for small retailers: tool calling over SQLAlchemy, number checks, LiteLLM model comparison and LLM-as-a-judge evaluation"
+authors = [{ name = "Amine Sridi", email = "amine.sridi.pro@gmail.com" }]
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.1",
+    "pydantic>=2.6",
+    "litellm>=1.40",
+    "langfuse>=2.0,<3",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.4", "kubernetes-validate>=1.28"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["lumen", "eval"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

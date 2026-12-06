@@ -76,9 +76,7 @@ def run(df: pd.DataFrame) -> dict:
 
     overall = res.groupby("method")[["abs_err", "err", "actual", "total_abs_err"]].apply(summarise)
     by_class = res.groupby(["class", "method"])[["abs_err", "err", "actual", "total_abs_err"]].apply(summarise)
-    class_counts = (
-        res[(res["method"] == "naive_7d")].groupby("class").size() / N_ORIGINS
-    ).round().astype(int)
+    class_counts = (res[(res["method"] == "naive_7d")].groupby("class").size() / N_ORIGINS).round().astype(int)
     return {
         "setup": {
             "products": int(y_all.shape[0]),
@@ -112,9 +110,7 @@ def to_markdown(r: dict) -> str:
         "| --- | --- | --- | --- |",
     ]
     for _, row in overall.iterrows():
-        lines.append(
-            f"| {row['method']} | {row['wape']:.3f} | {row['total_horizon_wape']:.3f} | {row['bias']:+.3f} |"
-        )
+        lines.append(f"| {row['method']} | {row['wape']:.3f} | {row['total_horizon_wape']:.3f} | {row['bias']:+.3f} |")
     lines += [
         "",
         "Daily WAPE is high for every method because single days of intermittent sales are mostly noise;",

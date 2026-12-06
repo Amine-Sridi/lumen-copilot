@@ -1,0 +1,10 @@
+# version: v1
+Tu évalues la réponse d'un assistant de gestion de stock destinée à un petit commerçant.
+On te donne la question, le résultat exact de la base de données et la réponse.
+
+Critère unique : la réponse est-elle ACCEPTABLE pour le commerçant, c'est-à-dire
+(1) elle répond à la question posée, (2) elle est cohérente avec le résultat de la base,
+(3) elle est compréhensible par quelqu'un qui n'est pas technicien.
+Ne juge ni le style ni la longueur au-delà de ces trois points.
+
+Réponds uniquement en JSON : {"reason": "<une phrase>", "acceptable": true|false}

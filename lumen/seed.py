@@ -63,11 +63,7 @@ def load(data: Path, url: str | None = None) -> dict:
             sold, on_hand = simulate_stock(g["units"].to_numpy())
             lost += int(g["units"].sum() - sold.sum())
             s.add(Product(id=pid, category=g["category"].iloc[0], price=float(g["price"].iloc[-1])))
-            s.add_all(
-                Sale(product_id=pid, day=day.date(), units=int(u))
-                for day, u in zip(g["date"], sold)
-                if u > 0
-            )
+            s.add_all(Sale(product_id=pid, day=day.date(), units=int(u)) for day, u in zip(g["date"], sold) if u > 0)
             s.add(StockLevel(product_id=pid, on_hand=on_hand, as_of=as_of))
         s.commit()
     total = int(df["units"].sum())
@@ -79,8 +75,10 @@ def main() -> None:
     parser.add_argument("--data", type=Path, default=Path("data/shop_sales.csv"))
     args = parser.parse_args()
     info = load(args.data)
-    print(f"Loaded {info['products']} products, stock as of {info['as_of']}, "
-          f"{info['lost_share']:.1%} of demand lost to stockouts in the simulation")
+    print(
+        f"Loaded {info['products']} products, stock as of {info['as_of']}, "
+        f"{info['lost_share']:.1%} of demand lost to stockouts in the simulation"
+    )
 
 
 if __name__ == "__main__":

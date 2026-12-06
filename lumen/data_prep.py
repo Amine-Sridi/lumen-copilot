@@ -38,9 +38,7 @@ def build(zip_path: Path, out_path: Path) -> pd.DataFrame:
         rng = np.random.default_rng(SEED)
         picked = active.iloc[sorted(rng.choice(len(active), N_PRODUCTS, replace=False))]
 
-        long = picked.melt(
-            id_vars=["item_id", "cat_id"], value_vars=day_cols, var_name="d", value_name="units"
-        )
+        long = picked.melt(id_vars=["item_id", "cat_id"], value_vars=day_cols, var_name="d", value_name="units")
         long = long.merge(calendar, on="d")
 
         prices = []
