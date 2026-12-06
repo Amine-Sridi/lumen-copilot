@@ -1,0 +1,123 @@
+# Lumen Copilot
+
+An LLM stock assistant for small retailers. A shopkeeper asks in French — *"Quels produits risquent la rupture cette semaine ?"*, *"Combien de FOODS_3_090 dois-je commander ?"* — and gets a short answer whose every number comes from the shop's database, not from the model.
+
+Lumen Copilot is the first slice of **Lumen**, a project idea for Tunisian neighbourhood shops that still run on paper: digitised inventory, demand forecasting, and an assistant on top. This repository builds inventory, forecasting and the copilot; logistics and the B2B marketplace remain on the roadmap.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Q[Question in French] --> R[1. Route<br/>LLM picks a tool<br/>JSON validated by Pydantic]
+    R --> X[2. Execute<br/>fixed SQLAlchemy queries<br/>+ demand forecast]
+    X --> W[3. Write<br/>LLM answers from the<br/>tool result only]
+    W --> C{4. Check<br/>every number in the<br/>answer is in the result?}
+    C -- yes --> A[Answer]
+    C -- no, once --> W
+    C -- no, twice --> AB[Abstain]
+```
+
+- **Tools** (`lumen/tools.py`): `get_stock`, `top_sellers`, `days_of_cover`, `at_risk_products`, `reorder_suggestion`. The LLM chooses one and its arguments; it never writes SQL.
+- **Number check** (`lumen/checker.py`): extracts every number from the answer (French formats included) and rejects any that is not in the tool result or the question.
+- **Baseline** (`answer_baseline`): the same LLM receives a table of all 150 products with the formulas and answers directly. The benchmark compares both.
+- **LiteLLM** (`lumen/llm.py`): one function for every call, so changing model is a config string. Calls are traced in **Langfuse** when its keys are set, with the prompt name and version (`prompts/*.txt`) as metadata.
+- **Evaluation** (`eval/`): 40 questions, 6 types, split 20 dev / 20 test. Expected answers are computed by the tools, never by an LLM. Metrics: answers with all expected numbers and products, right tool, valid JSON on first try, abstentions, latency, cost per 1,000 questions, failure types. An **LLM-as-a-judge** (a different model) rates each answer, and `eval/kappa.py` measures its agreement with human labels (Cohen's kappa).
+- **API** (`lumen/api.py`): FastAPI with `/ask`, `/tools/{name}`, `/eval/runs` (background evaluation, results stored with SQLAlchemy).
+
+## Data
+
+- **Sales**: the public M5 dataset (Walmart), store CA_1, 150 products drawn with a fixed seed, last 365 days. 56.3 % of product-days have zero sales, close to the irregular demand of a small shop. Downloaded from Nixtla's mirror by `scripts/download_data.sh`; not stored in git.
+- **Stock**: simulated, because M5 has none. A weekly stock check reorders up to 21 days of sales when stock falls under 7 days, with 3 days of lead time; demand above stock is lost (6.1 % of demand in the simulation). See `lumen/seed.py`.
+
+## Results
+
+### Demand forecast (measured)
+
+Rolling-origin backtest, 3 windows of 28 days, each forecast only from earlier days (`python -m lumen.backtest`, full table in [results/forecast_backtest.md](results/forecast_backtest.md)).
+
+| Method | 28-day total WAPE | Daily WAPE | Bias |
+| --- | --- | --- | --- |
+| **TSB** (used by the copilot) | **0.274** | 0.782 | -0.044 |
+| Moving average, 28 days | 0.278 | 0.785 | -0.060 |
+| SBA | 0.317 | 0.819 | -0.073 |
+| Croston | 0.317 | 0.828 | -0.024 |
+| Naive, last 7 days | 0.341 | 0.792 | -0.075 |
+
+TSB's smoothing constants (0.1) were fixed before the backtest, not tuned on it. Its lead over the 28-day moving average is small overall; it is clearer on intermittent and lumpy products (130 of the 150), where it decays after runs of zero sales while Croston keeps its last estimate.
+
+### LLM benchmark
+
+Run `scripts/bench.sh` (needs a free Groq key). It writes [results/llm_benchmark.md](results/llm_benchmark.md) and prints the headline numbers with `scripts/cv_numbers.py`. Default models: `groq/openai/gpt-oss-20b` and `groq/openai/gpt-oss-120b`, judged by `groq/qwen/qwen3.6-27b`; add a local model with `MODELS=...,ollama/qwen2.5:3b`.
+
+### What is verified
+
+| Check | Status |
+| --- | --- |
+| Unit and API tests (`pytest`, 14 tests, offline with a scripted fake LLM) | passing |
+| Scoring sanity check: an oracle that calls the gold tool scores 100 %, a model that answers nothing scores 0 % | passing |
+| Same tool results on SQLite and PostgreSQL 16 for all 40 questions | 0 differences |
+| API served by uvicorn on PostgreSQL (`/health`, `/tools`, `/eval/runs`) | working |
+| Kubernetes manifests against the 1.37 schemas (`kubernetes-validate --strict`) | passing |
+| LLM benchmark, judge calibration, kind deployment, GitLab pipeline | to run (below) |
+
+## Quickstart
+
+```bash
+pip install -e ".[dev]"
+./scripts/download_data.sh          # M5 -> data/shop_sales.csv -> lumen.db, forecast backtest
+pytest -q
+export GROQ_API_KEY=...             # https://console.groq.com/keys
+uvicorn lumen.api:app --reload
+curl -X POST localhost:8000/ask -H 'content-type: application/json' \
+     -d '{"question": "Quels produits risquent la rupture dans les 5 prochains jours ?"}'
+./scripts/bench.sh                  # benchmark on the 20 test questions
+```
+
+Optional tracing: set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST` before running.
+
+### Judge calibration
+
+```bash
+python -m eval.kappa export --run results/eval_runs/<stamp> --n 40   # bench.sh does this
+# fill eval/annotations.csv: human_acceptable = 1 or 0
+python -m eval.kappa score                                           # agreement and Cohen's kappa
+```
+
+Below 0.6, fix `prompts/judge.txt` before trusting the judge.
+
+### Docker and Kubernetes (kind)
+
+```bash
+docker compose up --build                     # PostgreSQL + seed + API on :8000
+
+docker build -t lumen-copilot:local .
+kind create cluster --name lumen
+kind load docker-image lumen-copilot:local --name lumen
+kubectl apply -f k8s/namespace.yaml
+kubectl -n lumen create secret generic lumen-secrets \
+  --from-literal=DATABASE_URL=postgresql+psycopg://lumen:lumen@postgres:5432/lumen \
+  --from-literal=POSTGRES_PASSWORD=lumen --from-literal=GROQ_API_KEY=$GROQ_API_KEY \
+  --from-literal=LANGFUSE_PUBLIC_KEY= --from-literal=LANGFUSE_SECRET_KEY=
+kubectl apply -k k8s/
+kubectl -n lumen port-forward svc/lumen-api 8000:80
+```
+
+### CI
+
+`.gitlab-ci.yml`: lint, tests, an evaluation gate on 10 dev questions (runs only when a masked `GROQ_API_KEY` variable exists and fails under 60 % exact numbers), Kubernetes manifest validation, image build with Kaniko. `.github/workflows/ci.yml` mirrors lint, tests and manifest validation on GitHub.
+
+## Limits
+
+- The 40 questions come from hand-written templates filled with random products; they are not real shopkeeper questions.
+- Stock is simulated and prices are in USD (M5). The point is the method, not Tunisian figures.
+- Prompts are version 1: the dev split exists to tune them, which has not been done yet.
+
+## Layout
+
+```
+lumen/      data_prep, seed (stock simulation), forecast, backtest, db (SQLAlchemy), tools, llm (LiteLLM), copilot, checker, api
+eval/       questions.yaml, make_questions, scoring, judge, kappa, run_eval
+prompts/    router, writer, baseline, judge (versioned)
+k8s/        namespace, configmap, secret example, postgres, seed job, api
+results/    forecast_backtest.md/json, llm_benchmark.md/json after bench.sh
+```
