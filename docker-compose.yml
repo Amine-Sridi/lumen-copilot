@@ -1,0 +1,36 @@
+# Local stack: PostgreSQL + one-shot seed + API.
+#   docker compose up --build
+#   curl -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"question":"Quels produits risquent la rupture dans les 5 prochains jours ?"}'
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: lumen
+      POSTGRES_PASSWORD: lumen
+      POSTGRES_DB: lumen
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lumen"]
+      interval: 3s
+      retries: 20
+    ports: ["5432:5432"]
+
+  seed:
+    build: .
+    command: ["python", "-m", "lumen.seed", "--data", "data/shop_sales.csv"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://lumen:lumen@db:5432/lumen
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://lumen:lumen@db:5432/lumen
+      LUMEN_MODEL: ${LUMEN_MODEL:-groq/openai/gpt-oss-20b}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
+    ports: ["8000:8000"]
+    depends_on:
+      seed: { condition: service_completed_successfully }

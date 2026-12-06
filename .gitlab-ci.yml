@@ -1,0 +1,62 @@
+# GitLab CI: lint -> test -> eval gate (only when a GROQ_API_KEY CI variable exists) -> manifests -> image.
+stages: [lint, test, eval, validate, build]
+
+default:
+  image: python:3.11-slim
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  paths: [.cache/pip]
+
+.install: &install
+  - pip install -q ".[dev]"
+
+lint:
+  stage: lint
+  script:
+    - *install
+    - ruff check .
+    - ruff format --check .
+
+test:
+  stage: test
+  script:
+    - *install
+    - pytest -q --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+
+eval_gate:
+  stage: eval
+  rules:
+    - if: $GROQ_API_KEY   # set as a masked CI/CD variable; the job is skipped otherwise
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq curl > /dev/null
+  script:
+    - *install
+    - ./scripts/download_data.sh
+    # 10 dev questions with the small model; fails the pipeline under 60 % exact numbers
+    - python -m eval.run_eval --split dev --limit 10 --models groq/openai/gpt-oss-20b --variants pipeline --sleep 2 --fail-under 0.6
+  artifacts:
+    paths: [results/llm_benchmark.md, results/forecast_backtest.md]
+
+validate_k8s:
+  stage: validate
+  script:
+    - pip install -q kubernetes-validate
+    - kubernetes-validate --strict k8s/namespace.yaml k8s/configmap.yaml k8s/secret.example.yaml k8s/postgres.yaml k8s/seed-job.yaml k8s/api.yaml
+
+build_image:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - /kaniko/executor --context "$CI_PROJECT_DIR" --dockerfile "$CI_PROJECT_DIR/Dockerfile"
+      --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"

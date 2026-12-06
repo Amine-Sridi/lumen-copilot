@@ -1,0 +1,8 @@
+.git
+data
+results/eval_runs
+*.db
+__pycache__
+.pytest_cache
+.ruff_cache
+.env

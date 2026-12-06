@@ -1,0 +1,19 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lumen-seed
+  namespace: lumen
+spec:
+  backoffLimit: 6  # retries while PostgreSQL is still starting
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: seed
+          image: lumen-copilot:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "lumen.seed", "--data", "data/shop_sales.csv"]
+          envFrom: [{ secretRef: { name: lumen-secrets } }]
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }

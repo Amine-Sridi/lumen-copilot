@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lumen-api
+  namespace: lumen
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: lumen-api }
+  template:
+    metadata:
+      labels: { app: lumen-api }
+    spec:
+      containers:
+        - name: api
+          image: lumen-copilot:local
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8000 }]
+          envFrom:
+            - configMapRef: { name: lumen-config }
+            - secretRef: { name: lumen-secrets }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lumen-api
+  namespace: lumen
+spec:
+  selector: { app: lumen-api }
+  ports: [{ port: 80, targetPort: 8000 }]
