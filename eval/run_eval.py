@@ -1,0 +1,203 @@
+"""Run the copilot over the evaluation set and record the scores.
+
+Usage (needs at least one provider key, e.g. GROQ_API_KEY):
+    python -m eval.run_eval --split test \
+        --models groq/llama-3.1-8b-instant,groq/llama-3.3-70b-versatile \
+        --variants pipeline,baseline --judge-model groq/qwen/qwen3-32b
+
+Each (model, variant) pair becomes one EvalRun row in the database, one
+answers.jsonl file under results/eval_runs/<timestamp>/, and one line in
+results/llm_benchmark.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from eval.judge import judge
+from eval.scoring import score
+from lumen.copilot import answer
+from lumen.db import EvalRun, EvalScore, make_session_factory
+from lumen.llm import ChatFn, litellm_chat
+from lumen.tools import run_tool
+
+QUESTIONS = Path("eval/questions.yaml")
+
+
+def load_questions(split: str) -> list[dict]:
+    qs = yaml.safe_load(QUESTIONS.read_text(encoding="utf-8"))
+    return [q for q in qs if split == "all" or q["split"] == split]
+
+
+def summarise(rows: list[dict]) -> dict[str, Any]:
+    n = len(rows)
+
+    def rate(key: str) -> float | None:
+        vals = [r[key] for r in rows if r.get(key) is not None]
+        return round(sum(bool(v) for v in vals) / len(vals), 3) if vals else None
+
+    judged = [r["judge_acceptable"] for r in rows if r.get("judge_acceptable") is not None]
+    cost = sum(r["cost_usd"] for r in rows)
+    return {
+        "n": n,
+        "numbers_correct": rate("numbers_correct"),
+        "tool_correct": rate("tool_correct"),
+        "args_correct": rate("args_correct"),
+        "valid_json_first_try": rate("valid_json"),
+        "abstained": rate("abstained"),
+        "with_unsupported_number": round(sum(bool(r["unsupported_vs_db"]) for r in rows) / n, 3) if n else None,
+        "judge_acceptable": round(sum(judged) / len(judged), 3) if judged else None,
+        "median_latency_s": round(statistics.median(r["latency_s"] for r in rows), 2) if n else None,
+        "cost_usd_per_1000": round(cost / n * 1000, 4) if n else None,
+        "failures": {
+            k: sum(1 for r in rows if r["failure_type"] == k)
+            for k in sorted({r["failure_type"] for r in rows if r["failure_type"]})
+        },
+    }
+
+
+def run_one(
+    Session,
+    questions: list[dict],
+    model: str,
+    variant: str,
+    chat: ChatFn,
+    judge_model: str | None = None,
+    judge_chat: ChatFn | None = None,
+    sleep_s: float = 0.0,
+) -> tuple[dict, list[dict]]:
+    rows = []
+    with Session() as s:
+        for q in questions:
+            gold = run_tool(s, q["gold_tool"], q["gold_args"])
+            try:
+                ans = answer(s, q["question"], chat, model, variant)
+                row = {**ans.to_dict(), **score(q, gold, ans)}
+            except Exception as e:  # a provider error is a failed answer, not a crashed run
+                row = {
+                    "answer": "",
+                    "variant": variant,
+                    "model": model,
+                    "latency_s": 0.0,
+                    "cost_usd": 0.0,
+                    "numbers_correct": False,
+                    "tool_correct": None,
+                    "args_correct": None,
+                    "valid_json": None,
+                    "abstained": False,
+                    "unsupported_vs_db": [],
+                    "failure_type": "provider_error",
+                    "error": str(e)[:300],
+                }
+            row.update({"id": q["id"], "type": q["type"], "question": q["question"], "gold": gold})
+            if judge_model and judge_chat and judge_model != model and row["answer"]:
+                row.update(judge(q["question"], gold, row["answer"], judge_chat, judge_model))
+            rows.append(row)
+            if sleep_s:
+                time.sleep(sleep_s)
+
+        summary = summarise(rows)
+        run = EvalRun(model=model, variant=variant, split=questions[0]["split"] if questions else "", metrics=summary)
+        run.scores = [
+            EvalScore(
+                question_id=r["id"],
+                numbers_correct=bool(r["numbers_correct"]),
+                tool_correct=r.get("tool_correct"),
+                valid_json=r.get("valid_json"),
+                abstained=bool(r.get("abstained")),
+                latency_s=float(r["latency_s"]),
+                cost_usd=float(r["cost_usd"]),
+                failure_type=r.get("failure_type"),
+                answer=r["answer"],
+            )
+            for r in rows
+        ]
+        s.add(run)
+        s.commit()
+        summary["run_id"] = run.id
+    return summary, rows
+
+
+def benchmark_markdown(results: list[dict], split: str, judge_model: str | None) -> str:
+    lines = [
+        "# LLM benchmark",
+        "",
+        f"Split: {split} ({results[0]['summary']['n'] if results else 0} questions). "
+        f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC by eval/run_eval.py. "
+        f"Judge: {judge_model or 'none'} (not applied to its own answers).",
+        "",
+        "| Model | Variant | Numbers correct | Right tool | Valid JSON 1st try | Abstained | Judge acceptable "
+        "| Median latency (s) | Cost / 1000 q (USD) |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+
+    def pct(v):
+        return "-" if v is None else f"{v:.0%}"
+
+    for r in results:
+        s = r["summary"]
+        lines.append(
+            f"| {r['model']} | {r['variant']} | {pct(s['numbers_correct'])} | {pct(s['tool_correct'])} "
+            f"| {pct(s['valid_json_first_try'])} | {pct(s['abstained'])} | {pct(s['judge_acceptable'])} "
+            f"| {s['median_latency_s']} | {s['cost_usd_per_1000']} |"
+        )
+    lines += ["", "## Failures by type", ""]
+    for r in results:
+        lines.append(f"- {r['model']} / {r['variant']}: {r['summary']['failures'] or 'none'}")
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--models", required=True, help="Comma-separated LiteLLM model strings")
+    parser.add_argument("--variants", default="pipeline,baseline")
+    parser.add_argument("--split", default="test", choices=["dev", "test", "all"])
+    parser.add_argument("--judge-model", default=None)
+    parser.add_argument("--sleep", type=float, default=0.0, help="Pause between questions (free-tier rate limits)")
+    parser.add_argument("--out", type=Path, default=Path("results"))
+    args = parser.parse_args()
+
+    Session = make_session_factory()
+    questions = load_questions(args.split)
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    run_dir = args.out / "eval_runs" / stamp
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    results = []
+    for model in args.models.split(","):
+        for variant in args.variants.split(","):
+            print(f"-> {model} / {variant} on {len(questions)} {args.split} questions", flush=True)
+            summary, rows = run_one(
+                Session,
+                questions,
+                model.strip(),
+                variant.strip(),
+                litellm_chat,
+                args.judge_model,
+                litellm_chat,
+                args.sleep,
+            )
+            name = f"{model.replace('/', '_')}__{variant}.jsonl"
+            with (run_dir / name).open("w", encoding="utf-8") as f:
+                for row in rows:
+                    f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+            results.append({"model": model, "variant": variant, "summary": summary})
+            print(json.dumps(summary, ensure_ascii=False), flush=True)
+
+    (run_dir / "summary.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
+    md = benchmark_markdown(results, args.split, args.judge_model)
+    (args.out / "llm_benchmark.md").write_text(md, encoding="utf-8")
+    (args.out / "llm_benchmark.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
+    print(md)
+
+
+if __name__ == "__main__":
+    main()

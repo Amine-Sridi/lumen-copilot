@@ -1,0 +1,117 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from eval.scoring import score
+from lumen import api
+from lumen.copilot import ABSTAIN, answer
+from lumen.tools import ToolError, run_tool
+
+
+def test_tools(Session):
+    with Session() as s:
+        assert run_tool(s, "get_stock", {"product_id": "foods_1_001"})["on_hand"] == 10
+        cover = run_tool(s, "days_of_cover", {"product_id": "FOODS_1_001"})
+        assert cover["forecast_units_per_day"] == pytest.approx(2.0)
+        assert cover["days_of_cover"] == pytest.approx(5.0)
+        assert run_tool(s, "days_of_cover", {"product_id": "HOUSEHOLD_1_003"})["days_of_cover"] is None
+        top = run_tool(s, "top_sellers", {"days": 7, "n": 2})
+        assert [i["product_id"] for i in top["items"]] == ["FOODS_1_001", "HOBBIES_1_002"]
+        assert top["items"][0]["units_sold"] == 14
+        risk = run_tool(s, "at_risk_products", {"threshold_days": 7})
+        assert risk["count"] == 1 and risk["items"][0]["product_id"] == "FOODS_1_001"
+        # 2/day * (14 + 3) - 10 = 24
+        assert run_tool(s, "reorder_suggestion", {"product_id": "FOODS_1_001"})["order_quantity"] == 24
+        with pytest.raises(ToolError):
+            run_tool(s, "get_stock", {"product_id": "NOPE_1_1"})
+
+
+def test_pipeline_routes_executes_and_writes(Session, scripted):
+    chat = scripted(
+        [
+            '{"tool": "reorder_suggestion", "args": {"product_id": "FOODS_1_001"}}',
+            "Commandez 24 unités de FOODS_1_001 : vous vendez 2 unités par jour, il faut couvrir 14 jours "
+            "plus 3 jours de livraison et il en reste 10.",
+        ]
+    )
+    with Session() as s:
+        out = answer(s, "Combien de FOODS_1_001 commander ?", chat, "fake", "pipeline")
+    assert out.tool == "reorder_suggestion" and out.valid_json and not out.abstained
+    assert out.llm_calls == 2
+    assert chat.calls[0]["json_mode"] is True
+
+
+def test_invented_number_triggers_a_retry_then_abstention(Session, scripted):
+    route = '{"tool": "get_stock", "args": {"product_id": "FOODS_1_001"}}'
+    with Session() as s:
+        fixed = scripted([route, "Il reste 12 unités.", "Il reste 10 unités."])
+        out = answer(s, "Stock de FOODS_1_001 ?", fixed, "fake")
+        assert out.answer == "Il reste 10 unités." and out.llm_calls == 3
+        assert "12" in fixed.calls[2]["messages"][-1]["content"]
+
+        stubborn = scripted([route, "Il reste 12 unités.", "Il reste 13 unités."])
+        out = answer(s, "Stock de FOODS_1_001 ?", stubborn, "fake")
+        assert out.abstained and out.answer == ABSTAIN and out.failure_type == "unsupported_number"
+
+
+def test_invalid_json_is_retried_then_abstains(Session, scripted):
+    with Session() as s:
+        out = answer(s, "Stock ?", scripted(["pas du json", '{"tool": "unknown"}']), "fake")
+    assert out.abstained and out.valid_json is False and out.failure_type == "invalid_json"
+
+
+def test_baseline_gets_the_whole_table(Session, scripted):
+    chat = scripted(["Il reste 10 unités de FOODS_1_001."])
+    with Session() as s:
+        out = answer(s, "Stock de FOODS_1_001 ?", chat, "fake", "baseline")
+    system = chat.calls[0]["messages"][0]["content"]
+    assert "FOODS_1_001 | FOODS | 10 | 14 | 56 | 2.0" in system
+    assert out.answer.startswith("Il reste 10")
+
+
+def test_scoring(Session, scripted):
+    q = {
+        "question": "Combien de FOODS_1_001 commander ?",
+        "gold_tool": "reorder_suggestion",
+        "gold_args": {"product_id": "FOODS_1_001"},
+        "required": {"numbers": ["order_quantity"]},
+    }
+    with Session() as s:
+        gold = run_tool(s, q["gold_tool"], q["gold_args"])
+        good = answer(
+            s,
+            q["question"],
+            scripted(
+                [
+                    json.dumps({"tool": "reorder_suggestion", "args": {"product_id": "FOODS_1_001"}}),
+                    "Commandez 24 unités.",
+                ]
+            ),
+            "fake",
+        )
+        wrong_tool = answer(
+            s,
+            q["question"],
+            scripted([json.dumps({"tool": "get_stock", "args": {"product_id": "FOODS_1_001"}}), "Il reste 10 unités."]),
+            "fake",
+        )
+    assert score(q, gold, good)["numbers_correct"] is True
+    bad = score(q, gold, wrong_tool)
+    assert bad["numbers_correct"] is False and bad["failure_type"] == "wrong_tool"
+
+
+def test_api(Session, scripted, monkeypatch):
+    monkeypatch.setattr(api, "session_factory", lambda: Session)
+    chat = scripted(['{"tool": "get_stock", "args": {"product_id": "FOODS_1_001"}}', "Il reste 10 unités."])
+    api.app.dependency_overrides[api.get_chat] = lambda: chat
+    client = TestClient(api.app)
+    try:
+        assert client.get("/health").json() == {"status": "ok"}
+        assert client.post("/tools/get_stock", json={"product_id": "FOODS_1_001"}).json()["on_hand"] == 10
+        assert client.post("/tools/get_stock", json={"product_id": "X"}).status_code == 422
+        r = client.post("/ask", json={"question": "Stock de FOODS_1_001 ?", "model": "fake"}).json()
+        assert r["answer"] == "Il reste 10 unités." and r["tool"] == "get_stock"
+        assert client.get("/eval/runs").json() == []
+    finally:
+        api.app.dependency_overrides.clear()

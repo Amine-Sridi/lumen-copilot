@@ -1,0 +1,455 @@
+- id: q01
+  split: dev
+  type: stock
+  question: Combien de HOBBIES_1_235 me reste-t-il en stock ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: HOBBIES_1_235
+  required:
+    numbers:
+    - on_hand
+- id: q02
+  split: test
+  type: stock
+  question: Il me reste combien d'unités de FOODS_3_067 ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_3_067
+  required:
+    numbers:
+    - on_hand
+- id: q03
+  split: dev
+  type: stock
+  question: Quel est mon stock actuel pour HOUSEHOLD_1_022 ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: HOUSEHOLD_1_022
+  required:
+    numbers:
+    - on_hand
+- id: q04
+  split: test
+  type: stock
+  question: J'ai encore du FOODS_2_052 en rayon ? Combien exactement ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_2_052
+  required:
+    numbers:
+    - on_hand
+- id: q05
+  split: dev
+  type: stock
+  question: Combien de FOODS_2_169 me reste-t-il en stock ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_2_169
+  required:
+    numbers:
+    - on_hand
+- id: q06
+  split: test
+  type: stock
+  question: Il me reste combien d'unités de HOUSEHOLD_2_281 ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: HOUSEHOLD_2_281
+  required:
+    numbers:
+    - on_hand
+- id: q07
+  split: dev
+  type: stock
+  question: Quel est mon stock actuel pour FOODS_2_215 ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_2_215
+  required:
+    numbers:
+    - on_hand
+- id: q08
+  split: test
+  type: top_sellers
+  question: Quels sont mes 5 produits les plus vendus sur les 7 derniers jours ?
+  gold_tool: top_sellers
+  gold_args:
+    days: 7
+    n: 5
+  required:
+    numbers:
+    - items[].units_sold
+    ids:
+    - items[].product_id
+- id: q09
+  split: dev
+  type: top_sellers
+  question: Donne-moi le top 3 des ventes en unités sur 7 jours.
+  gold_tool: top_sellers
+  gold_args:
+    days: 7
+    n: 3
+  required:
+    numbers:
+    - items[].units_sold
+    ids:
+    - items[].product_id
+- id: q10
+  split: test
+  type: top_sellers
+  question: Sur les 28 derniers jours, quels 3 articles se sont le plus vendus ?
+  gold_tool: top_sellers
+  gold_args:
+    days: 28
+    n: 3
+  required:
+    numbers:
+    - items[].units_sold
+    ids:
+    - items[].product_id
+- id: q11
+  split: dev
+  type: top_sellers
+  question: Quels sont mes 5 produits les plus vendus sur les 7 derniers jours ?
+  gold_tool: top_sellers
+  gold_args:
+    days: 7
+    n: 5
+  required:
+    numbers:
+    - items[].units_sold
+    ids:
+    - items[].product_id
+- id: q12
+  split: test
+  type: top_sellers
+  question: Donne-moi le top 3 des ventes en unités sur 7 jours.
+  gold_tool: top_sellers
+  gold_args:
+    days: 7
+    n: 3
+  required:
+    numbers:
+    - items[].units_sold
+    ids:
+    - items[].product_id
+- id: q13
+  split: dev
+  type: top_sellers
+  question: Sur les 7 derniers jours, quels 5 articles se sont le plus vendus ?
+  gold_tool: top_sellers
+  gold_args:
+    days: 7
+    n: 5
+  required:
+    numbers:
+    - items[].units_sold
+    ids:
+    - items[].product_id
+- id: q14
+  split: test
+  type: top_sellers
+  question: Quels sont mes 3 produits les plus vendus sur les 7 derniers jours ?
+  gold_tool: top_sellers
+  gold_args:
+    days: 7
+    n: 3
+  required:
+    numbers:
+    - items[].units_sold
+    ids:
+    - items[].product_id
+- id: q15
+  split: dev
+  type: days_of_cover
+  question: Pendant combien de jours mon stock de FOODS_2_082 va-t-il tenir ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: FOODS_2_082
+  required:
+    numbers:
+    - days_of_cover
+- id: q16
+  split: test
+  type: days_of_cover
+  question: Dans combien de jours je serai en rupture de HOUSEHOLD_1_105 ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: HOUSEHOLD_1_105
+  required:
+    numbers:
+    - days_of_cover
+- id: q17
+  split: dev
+  type: days_of_cover
+  question: Mon stock de FOODS_2_052 couvre combien de jours de ventes ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: FOODS_2_052
+  required:
+    numbers:
+    - days_of_cover
+- id: q18
+  split: test
+  type: days_of_cover
+  question: Pendant combien de jours mon stock de FOODS_3_274 va-t-il tenir ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: FOODS_3_274
+  required:
+    numbers:
+    - days_of_cover
+- id: q19
+  split: dev
+  type: days_of_cover
+  question: Dans combien de jours je serai en rupture de FOODS_2_029 ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: FOODS_2_029
+  required:
+    numbers:
+    - days_of_cover
+- id: q20
+  split: test
+  type: days_of_cover
+  question: Mon stock de HOUSEHOLD_2_402 couvre combien de jours de ventes ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: HOUSEHOLD_2_402
+  required:
+    numbers:
+    - days_of_cover
+- id: q21
+  split: dev
+  type: days_of_cover
+  question: Pendant combien de jours mon stock de FOODS_3_004 va-t-il tenir ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: FOODS_3_004
+  required:
+    numbers:
+    - days_of_cover
+- id: q22
+  split: test
+  type: at_risk
+  question: Combien de produits risquent la rupture dans les 7 prochains jours ? Cite les 3 plus urgents.
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 7
+    n: 3
+  required:
+    numbers:
+    - count
+    ids:
+    - items[].product_id
+- id: q23
+  split: dev
+  type: at_risk
+  question: Quels articles vont manquer d'ici 10 jours ? Donne le nombre total et les 3 plus urgents.
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 10
+    n: 3
+  required:
+    numbers:
+    - count
+    ids:
+    - items[].product_id
+- id: q24
+  split: test
+  type: at_risk
+  question: Fais-moi la liste des 3 produits les plus proches de la rupture (moins de 5 jours), et dis-moi combien il y en a en tout.
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 5
+    n: 3
+  required:
+    numbers:
+    - count
+    ids:
+    - items[].product_id
+- id: q25
+  split: dev
+  type: at_risk
+  question: Combien de produits risquent la rupture dans les 3 prochains jours ? Cite les 3 plus urgents.
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 3
+    n: 3
+  required:
+    numbers:
+    - count
+    ids:
+    - items[].product_id
+- id: q26
+  split: test
+  type: at_risk
+  question: Quels articles vont manquer d'ici 7 jours ? Donne le nombre total et les 3 plus urgents.
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 7
+    n: 3
+  required:
+    numbers:
+    - count
+    ids:
+    - items[].product_id
+- id: q27
+  split: dev
+  type: at_risk
+  question: Fais-moi la liste des 3 produits les plus proches de la rupture (moins de 5 jours), et dis-moi combien il y en a en tout.
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 5
+    n: 3
+  required:
+    numbers:
+    - count
+    ids:
+    - items[].product_id
+- id: q28
+  split: test
+  type: reorder
+  question: Combien d'unités de FOODS_2_169 dois-je commander aujourd'hui ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_2_169
+  required:
+    numbers:
+    - order_quantity
+- id: q29
+  split: dev
+  type: reorder
+  question: 'Je passe commande chez le fournisseur : combien de HOBBIES_2_065 je prends ?'
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOBBIES_2_065
+  required:
+    numbers:
+    - order_quantity
+- id: q30
+  split: test
+  type: reorder
+  question: Combien de HOBBIES_2_042 commander pour tenir 21 jours, sachant que la livraison prend 2 jours ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOBBIES_2_042
+    target_days: 21
+    lead_time_days: 2
+  required:
+    numbers:
+    - order_quantity
+- id: q31
+  split: dev
+  type: reorder
+  question: Combien d'unités de FOODS_3_296 dois-je commander aujourd'hui ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_3_296
+  required:
+    numbers:
+    - order_quantity
+- id: q32
+  split: test
+  type: reorder
+  question: 'Je passe commande chez le fournisseur : combien de FOODS_2_152 je prends ?'
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_2_152
+  required:
+    numbers:
+    - order_quantity
+- id: q33
+  split: dev
+  type: reorder
+  question: Combien de HOBBIES_1_355 commander pour tenir 21 jours, sachant que la livraison prend 2 jours ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOBBIES_1_355
+    target_days: 21
+    lead_time_days: 2
+  required:
+    numbers:
+    - order_quantity
+- id: q34
+  split: test
+  type: reorder
+  question: Combien d'unités de HOBBIES_2_007 dois-je commander aujourd'hui ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOBBIES_2_007
+  required:
+    numbers:
+    - order_quantity
+- id: q35
+  split: dev
+  type: explain
+  question: Pourquoi devrais-je commander du FOODS_2_052 maintenant ? Explique-moi le calcul.
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_2_052
+  required:
+    numbers:
+    - order_quantity
+    - forecast_units_per_day
+    - on_hand
+- id: q36
+  split: test
+  type: explain
+  question: Explique-moi simplement la quantité de HOUSEHOLD_1_116 à commander.
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOUSEHOLD_1_116
+  required:
+    numbers:
+    - order_quantity
+    - forecast_units_per_day
+    - on_hand
+- id: q37
+  split: dev
+  type: explain
+  question: D'où vient ta recommandation de commande pour FOODS_3_004 ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_3_004
+  required:
+    numbers:
+    - order_quantity
+    - forecast_units_per_day
+    - on_hand
+- id: q38
+  split: test
+  type: explain
+  question: Pourquoi devrais-je commander du HOBBIES_1_235 maintenant ? Explique-moi le calcul.
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOBBIES_1_235
+  required:
+    numbers:
+    - order_quantity
+    - forecast_units_per_day
+    - on_hand
+- id: q39
+  split: dev
+  type: explain
+  question: Explique-moi simplement la quantité de HOUSEHOLD_1_489 à commander.
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOUSEHOLD_1_489
+  required:
+    numbers:
+    - order_quantity
+    - forecast_units_per_day
+    - on_hand
+- id: q40
+  split: test
+  type: explain
+  question: D'où vient ta recommandation de commande pour HOBBIES_1_282 ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOBBIES_1_282
+  required:
+    numbers:
+    - order_quantity
+    - forecast_units_per_day
+    - on_hand
