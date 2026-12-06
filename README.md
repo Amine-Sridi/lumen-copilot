@@ -47,7 +47,7 @@ TSB's smoothing constants (0.1) were fixed before the backtest, not tuned on it.
 
 ### LLM benchmark
 
-Run `scripts/bench.sh` (needs a free Groq key). It writes [results/llm_benchmark.md](results/llm_benchmark.md) and prints the headline numbers with `scripts/cv_numbers.py`. Default models: `groq/openai/gpt-oss-20b` and `groq/openai/gpt-oss-120b`, judged by `groq/qwen/qwen3.6-27b`; add a local model with `MODELS=...,ollama/qwen2.5:3b`.
+Run `scripts/bench.sh` (needs a free Groq key). It writes [results/llm_benchmark.md](results/llm_benchmark.md) and prints the headline numbers with `scripts/cv_numbers.py`. Default models: `groq/openai/gpt-oss-20b` and `groq/openai/gpt-oss-120b`. The judge is `groq/openai/gpt-oss-120b`, which never rates its own answers, so it judges the 40 answers of the 20b model; add a local model with `MODELS=...,ollama/qwen2.5:3b`.
 
 ### What is verified
 

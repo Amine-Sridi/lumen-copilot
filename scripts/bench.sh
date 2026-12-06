@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
 : "${GROQ_API_KEY:?Set GROQ_API_KEY in .env (cp .env.example .env) or export it; free key at https://console.groq.com/keys}"
 MODELS="${MODELS:-groq/openai/gpt-oss-20b,groq/openai/gpt-oss-120b}"
-JUDGE="${JUDGE:-groq/qwen/qwen3.6-27b}"
+JUDGE="${JUDGE:-groq/openai/gpt-oss-120b}"
 SLEEP="${SLEEP:-2}"
 
 [ -f lumen.db ] || ./scripts/download_data.sh

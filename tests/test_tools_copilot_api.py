@@ -115,3 +115,26 @@ def test_api(Session, scripted, monkeypatch):
         assert client.get("/eval/runs").json() == []
     finally:
         api.app.dependency_overrides.clear()
+
+
+def test_a_failing_judge_does_not_crash_the_run(Session, scripted):
+    from eval.run_eval import preflight, run_one
+
+    q = {
+        "id": "q01",
+        "split": "test",
+        "type": "stock",
+        "question": "Stock de FOODS_1_001 ?",
+        "gold_tool": "get_stock",
+        "gold_args": {"product_id": "FOODS_1_001"},
+        "required": {"numbers": ["on_hand"]},
+    }
+    chat = scripted(['{"tool": "get_stock", "args": {"product_id": "FOODS_1_001"}}', "Il reste 10 unités."])
+
+    def broken(messages, **kwargs):
+        raise RuntimeError("model_not_found")
+
+    summary, rows = run_one(Session, [q], "fake", "pipeline", chat, "judge-model", broken)
+    assert summary["numbers_correct"] == 1.0
+    assert rows[0]["judge_acceptable"] is None and "model_not_found" in rows[0]["judge_reason"]
+    assert preflight(["a", "b"], broken) == ["a: model_not_found", "b: model_not_found"]

@@ -3,7 +3,7 @@
 Usage (needs at least one provider key, e.g. GROQ_API_KEY):
     python -m eval.run_eval --split test \
         --models groq/openai/gpt-oss-20b,groq/openai/gpt-oss-120b \
-        --variants pipeline,baseline --judge-model groq/qwen/qwen3.6-27b
+        --variants pipeline,baseline --judge-model groq/openai/gpt-oss-120b
 
 Each (model, variant) pair becomes one EvalRun row in the database, one
 answers.jsonl file under results/eval_runs/<timestamp>/, and one line in
@@ -99,7 +99,10 @@ def run_one(
                 }
             row.update({"id": q["id"], "type": q["type"], "question": q["question"], "gold": gold})
             if judge_model and judge_chat and judge_model != model and row["answer"]:
-                row.update(judge(q["question"], gold, row["answer"], judge_chat, judge_model))
+                try:
+                    row.update(judge(q["question"], gold, row["answer"], judge_chat, judge_model))
+                except Exception as e:
+                    row.update({"judge_acceptable": None, "judge_reason": f"judge error: {str(e)[:200]}"})
             rows.append(row)
             if len(rows) == 3 and all(r["failure_type"] == "provider_error" for r in rows):
                 raise RuntimeError(
@@ -128,6 +131,17 @@ def run_one(
         s.commit()
         summary["run_id"] = run.id
     return summary, rows
+
+
+def preflight(models: list[str], chat: ChatFn) -> list[str]:
+    """One tiny call per model; returns the error messages of the models that fail."""
+    errors = []
+    for m in models:
+        try:
+            chat([{"role": "user", "content": "Réponds seulement: ok"}], model=m)
+        except Exception as e:
+            errors.append(f"{m}: {str(e).splitlines()[0][:200]}")
+    return errors
 
 
 def benchmark_markdown(results: list[dict], split: str, judge_model: str | None) -> str:
@@ -179,8 +193,17 @@ def main() -> None:
     run_dir = args.out / "eval_runs" / stamp
     run_dir.mkdir(parents=True, exist_ok=True)
 
+    models = [m.strip() for m in args.models.split(",") if m.strip()]
+    errors = preflight(models + ([args.judge_model] if args.judge_model else []), litellm_chat)
+    if errors:
+        raise SystemExit(
+            "These models are not reachable with your key, nothing was run:\n  "
+            + "\n  ".join(errors)
+            + "\nList the models your key can use with: python scripts/groq_models.py"
+        )
+
     results = []
-    for model in args.models.split(","):
+    for model in models:
         for variant in args.variants.split(","):
             print(f"-> {model} / {variant} on {len(questions)} {args.split} questions", flush=True)
             summary, rows = run_one(
