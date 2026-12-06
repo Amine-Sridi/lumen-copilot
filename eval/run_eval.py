@@ -16,7 +16,7 @@ import argparse
 import json
 import statistics
 import time
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -135,7 +135,7 @@ def benchmark_markdown(results: list[dict], split: str, judge_model: str | None)
         "# LLM benchmark",
         "",
         f"Split: {split} ({results[0]['summary']['n'] if results else 0} questions). "
-        f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC by eval/run_eval.py. "
+        f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC by eval/run_eval.py. "
         f"Judge: {judge_model or 'none'} (not applied to its own answers).",
         "",
         "| Model | Variant | Numbers correct | Right tool | Valid JSON 1st try | Abstained | Judge acceptable "
@@ -175,7 +175,7 @@ def main() -> None:
 
     Session = make_session_factory()
     questions = load_questions(args.split)[: args.limit]
-    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     run_dir = args.out / "eval_runs" / stamp
     run_dir.mkdir(parents=True, exist_ok=True)
 
