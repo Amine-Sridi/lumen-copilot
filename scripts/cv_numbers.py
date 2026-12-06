@@ -46,6 +46,10 @@ def main() -> None:
             f"median latency {p.get('median_latency_s')} s; cost/1000 q ${p.get('cost_usd_per_1000')}"
         )
 
+    errors = sum(r["summary"].get("provider_errors", 0) for r in runs)
+    if errors:
+        print(f"\n{errors} answers failed on provider errors: these numbers are not valid, rerun scripts/bench.sh.")
+        return
     complete = {m: v for m, v in by_model.items() if "pipeline" in v and "baseline" in v}
     if not complete:
         return

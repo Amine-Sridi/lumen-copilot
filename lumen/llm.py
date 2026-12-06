@@ -9,6 +9,7 @@ in Langfuse with its prompt name and version as metadata.
 from __future__ import annotations
 
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,19 +54,53 @@ def _setup_tracing() -> None:
     _langfuse_ready = True
 
 
+# Free tiers limit tokens per minute (Groq free: 8,000 TPM). On a rate-limit error we wait
+# the delay the provider asks for and retry, instead of recording a failed answer.
+MAX_RATE_LIMIT_WAITS = 15
+_RETRY_AFTER = re.compile(r"try again in (?:(\d+)m)?([\d.]+)(ms|s)")
+
+
+def _retry_after_seconds(message: str) -> float:
+    m = _RETRY_AFTER.search(message)
+    if not m:
+        return 20.0
+    minutes, value, unit = m.groups()
+    seconds = float(value) / 1000 if unit == "ms" else float(value)
+    return seconds + 60 * float(minutes or 0)
+
+
 def litellm_chat(
     messages: list[dict], *, model: str, json_mode: bool = False, metadata: dict | None = None
 ) -> LLMResult:
     import litellm
 
     _setup_tracing()
-    kwargs: dict = {"model": model, "messages": messages, "temperature": 0, "num_retries": 8, "timeout": 60}
+    litellm.suppress_debug_info = True
+    kwargs: dict = {
+        "model": model,
+        "messages": messages,
+        "temperature": 0,
+        "num_retries": 2,  # transient network errors only; rate limits are handled below
+        "timeout": 90,
+        "drop_params": True,
+    }
+    if "gpt-oss" in model:
+        # gpt-oss models reason before answering; reasoning tokens count against the TPM limit.
+        kwargs["reasoning_effort"] = os.environ.get("LUMEN_REASONING_EFFORT", "low")
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
     if metadata:
         kwargs["metadata"] = metadata
-    start = time.perf_counter()
-    resp = litellm.completion(**kwargs)
+
+    for _ in range(MAX_RATE_LIMIT_WAITS):
+        start = time.perf_counter()
+        try:
+            resp = litellm.completion(**kwargs)
+            break
+        except litellm.RateLimitError as e:
+            time.sleep(min(_retry_after_seconds(str(e)) + 1.0, 120.0))
+    else:
+        raise RuntimeError(f"{model}: still rate-limited after {MAX_RATE_LIMIT_WAITS} waits")
     latency = time.perf_counter() - start
     try:
         cost = float(litellm.completion_cost(completion_response=resp) or 0.0)

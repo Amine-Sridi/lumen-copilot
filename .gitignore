@@ -8,3 +8,4 @@ __pycache__/
 results/eval_runs/
 k8s/secret.yaml
 *.egg-info/
+.env.exemple

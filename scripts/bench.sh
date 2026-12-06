@@ -12,7 +12,7 @@ if [ -f .env ]; then set -a; . ./.env; set +a; fi
 : "${GROQ_API_KEY:?Set GROQ_API_KEY in .env (cp .env.example .env) or export it; free key at https://console.groq.com/keys}"
 MODELS="${MODELS:-groq/openai/gpt-oss-20b,groq/openai/gpt-oss-120b}"
 JUDGE="${JUDGE:-groq/openai/gpt-oss-120b}"
-SLEEP="${SLEEP:-2}"
+SLEEP="${SLEEP:-0}"  # rate limits are handled by waiting in lumen/llm.py
 
 [ -f lumen.db ] || ./scripts/download_data.sh
 python -m eval.run_eval --split test --models "$MODELS" --variants pipeline,baseline --judge-model "$JUDGE" --sleep "$SLEEP"

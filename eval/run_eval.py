@@ -45,6 +45,7 @@ def summarise(rows: list[dict]) -> dict[str, Any]:
         return round(sum(bool(v) for v in vals) / len(vals), 3) if vals else None
 
     judged = [r["judge_acceptable"] for r in rows if r.get("judge_acceptable") is not None]
+    answered = [r for r in rows if r["failure_type"] != "provider_error"]
     cost = sum(r["cost_usd"] for r in rows)
     return {
         "n": n,
@@ -55,7 +56,8 @@ def summarise(rows: list[dict]) -> dict[str, Any]:
         "abstained": rate("abstained"),
         "with_unsupported_number": round(sum(bool(r["unsupported_vs_db"]) for r in rows) / n, 3) if n else None,
         "judge_acceptable": round(sum(judged) / len(judged), 3) if judged else None,
-        "median_latency_s": round(statistics.median(r["latency_s"] for r in rows), 2) if n else None,
+        "provider_errors": n - len(answered),
+        "median_latency_s": round(statistics.median(r["latency_s"] for r in answered), 2) if answered else None,
         "cost_usd_per_1000": round(cost / n * 1000, 4) if n else None,
         "failures": {
             k: sum(1 for r in rows if r["failure_type"] == k)
@@ -153,8 +155,8 @@ def benchmark_markdown(results: list[dict], split: str, judge_model: str | None)
         f"Judge: {judge_model or 'none'} (not applied to its own answers).",
         "",
         "| Model | Variant | Numbers correct | Right tool | Valid JSON 1st try | Abstained | Judge acceptable "
-        "| Median latency (s) | Cost / 1000 q (USD) |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Median latency (s) | Cost / 1000 q (USD) | Provider errors |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
 
     def pct(v):
@@ -165,7 +167,7 @@ def benchmark_markdown(results: list[dict], split: str, judge_model: str | None)
         lines.append(
             f"| {r['model']} | {r['variant']} | {pct(s['numbers_correct'])} | {pct(s['tool_correct'])} "
             f"| {pct(s['valid_json_first_try'])} | {pct(s['abstained'])} | {pct(s['judge_acceptable'])} "
-            f"| {s['median_latency_s']} | {s['cost_usd_per_1000']} |"
+            f"| {s['median_latency_s']} | {s['cost_usd_per_1000']} | {s['provider_errors']} |"
         )
     lines += ["", "## Failures by type", ""]
     for r in results:
