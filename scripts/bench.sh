@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run the LLM benchmark on the 20 test questions and print CV-ready numbers.
+#
+#   export GROQ_API_KEY=...            # free key: https://console.groq.com/keys
+#   export LANGFUSE_PUBLIC_KEY=... LANGFUSE_SECRET_KEY=... LANGFUSE_HOST=https://cloud.langfuse.com   # optional tracing
+#   ./scripts/bench.sh
+#
+# Override the models with MODELS="a,b,c" and the judge with JUDGE="x".
+# Ollama example on your own GPU: MODELS="groq/openai/gpt-oss-20b,ollama/qwen2.5:3b"
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${GROQ_API_KEY:?Set GROQ_API_KEY first (free key at https://console.groq.com/keys)}"
+MODELS="${MODELS:-groq/openai/gpt-oss-20b,groq/openai/gpt-oss-120b}"
+JUDGE="${JUDGE:-groq/qwen/qwen3.6-27b}"
+SLEEP="${SLEEP:-2}"
+
+[ -f lumen.db ] || ./scripts/download_data.sh
+python -m eval.run_eval --split test --models "$MODELS" --variants pipeline,baseline --judge-model "$JUDGE" --sleep "$SLEEP"
+LATEST="$(ls -d results/eval_runs/*/ | sort | tail -1)"
+python -m eval.kappa export --run "$LATEST" --n 40
+python scripts/cv_numbers.py
+echo
+echo "Next: label eval/annotations.csv (human_acceptable = 1 or 0), then run: python -m eval.kappa score"

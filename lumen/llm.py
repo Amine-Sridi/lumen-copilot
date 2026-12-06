@@ -1,7 +1,7 @@
 """Single entry point for every LLM call, through LiteLLM.
 
 Switching model is a configuration change (a LiteLLM model string such as
-"groq/llama-3.1-8b-instant" or "gemini/gemini-2.0-flash"), not a code change.
+"groq/openai/gpt-oss-20b" or "ollama/qwen2.5:3b"), not a code change.
 When LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY are set, every call is traced
 in Langfuse with its prompt name and version as metadata.
 """
@@ -59,7 +59,7 @@ def litellm_chat(
     import litellm
 
     _setup_tracing()
-    kwargs: dict = {"model": model, "messages": messages, "temperature": 0, "num_retries": 4, "timeout": 60}
+    kwargs: dict = {"model": model, "messages": messages, "temperature": 0, "num_retries": 8, "timeout": 60}
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
     if metadata:

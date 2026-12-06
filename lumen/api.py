@@ -1,7 +1,7 @@
 """FastAPI service.
 
 uvicorn lumen.api:app --reload
-POST /ask           {"question": "...", "model": "groq/llama-3.1-8b-instant", "variant": "pipeline"}
+POST /ask           {"question": "...", "model": "groq/openai/gpt-oss-20b", "variant": "pipeline"}
 POST /tools/{name}  call one deterministic tool directly
 POST /eval/runs     start an evaluation in the background
 GET  /eval/runs     list recorded runs and their metrics
@@ -23,7 +23,7 @@ from lumen.db import EvalRun, make_session_factory
 from lumen.llm import ChatFn, litellm_chat
 from lumen.tools import ToolError, run_tool, tool_catalog
 
-DEFAULT_MODEL = os.environ.get("LUMEN_MODEL", "groq/llama-3.1-8b-instant")
+DEFAULT_MODEL = os.environ.get("LUMEN_MODEL", "groq/openai/gpt-oss-20b")
 
 app = FastAPI(title="Lumen Copilot", version="0.1.0")
 

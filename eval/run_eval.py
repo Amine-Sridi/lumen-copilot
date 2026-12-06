@@ -2,8 +2,8 @@
 
 Usage (needs at least one provider key, e.g. GROQ_API_KEY):
     python -m eval.run_eval --split test \
-        --models groq/llama-3.1-8b-instant,groq/llama-3.3-70b-versatile \
-        --variants pipeline,baseline --judge-model groq/qwen/qwen3-32b
+        --models groq/openai/gpt-oss-20b,groq/openai/gpt-oss-120b \
+        --variants pipeline,baseline --judge-model groq/qwen/qwen3.6-27b
 
 Each (model, variant) pair becomes one EvalRun row in the database, one
 answers.jsonl file under results/eval_runs/<timestamp>/, and one line in
@@ -101,6 +101,10 @@ def run_one(
             if judge_model and judge_chat and judge_model != model and row["answer"]:
                 row.update(judge(q["question"], gold, row["answer"], judge_chat, judge_model))
             rows.append(row)
+            if len(rows) == 3 and all(r["failure_type"] == "provider_error" for r in rows):
+                raise RuntimeError(
+                    f"{model}: first 3 calls failed, check the API key or model name: {rows[0]['error']}"
+                )
             if sleep_s:
                 time.sleep(sleep_s)
 
@@ -163,10 +167,14 @@ def main() -> None:
     parser.add_argument("--judge-model", default=None)
     parser.add_argument("--sleep", type=float, default=0.0, help="Pause between questions (free-tier rate limits)")
     parser.add_argument("--out", type=Path, default=Path("results"))
+    parser.add_argument("--limit", type=int, default=None, help="Only the first N questions (CI smoke gate)")
+    parser.add_argument(
+        "--fail-under", type=float, default=None, help="Exit 1 if pipeline numbers_correct is below this (CI gate)"
+    )
     args = parser.parse_args()
 
     Session = make_session_factory()
-    questions = load_questions(args.split)
+    questions = load_questions(args.split)[: args.limit]
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     run_dir = args.out / "eval_runs" / stamp
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -197,6 +205,12 @@ def main() -> None:
     (args.out / "llm_benchmark.md").write_text(md, encoding="utf-8")
     (args.out / "llm_benchmark.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
     print(md)
+
+    if args.fail_under is not None:
+        worst = min(r["summary"]["numbers_correct"] for r in results if r["variant"] == "pipeline")
+        if worst < args.fail_under:
+            raise SystemExit(f"Eval gate failed: pipeline numbers_correct {worst:.2f} < {args.fail_under}")
+        print(f"Eval gate passed: pipeline numbers_correct >= {args.fail_under}")
 
 
 if __name__ == "__main__":
