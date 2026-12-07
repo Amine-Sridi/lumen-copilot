@@ -26,7 +26,7 @@ from eval.judge import judge
 from eval.scoring import full_ranking_args, score
 from lumen.copilot import answer
 from lumen.db import EvalRun, EvalScore, make_session_factory
-from lumen.llm import ChatFn, litellm_chat
+from lumen.llm import ChatFn, DailyLimitReached, litellm_chat
 from lumen.tools import run_tool
 
 QUESTIONS = Path("eval/questions.yaml")
@@ -87,6 +87,8 @@ def run_one(
             try:
                 ans = answer(s, q["question"], chat, model, variant)
                 row = {**ans.to_dict(), **score(q, gold, ans, gold_full)}
+            except DailyLimitReached:
+                raise  # stop the run: every later answer would fail the same way
             except Exception as e:  # a provider error is a failed answer, not a crashed run
                 row = {
                     "answer": "",

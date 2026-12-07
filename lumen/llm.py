@@ -57,16 +57,21 @@ def _setup_tracing() -> None:
 # Free tiers limit tokens per minute (Groq free: 8,000 TPM). On a rate-limit error we wait
 # the delay the provider asks for and retry, instead of recording a failed answer.
 MAX_RATE_LIMIT_WAITS = 15
-_RETRY_AFTER = re.compile(r"try again in (?:(\d+)m)?([\d.]+)(ms|s)")
+_RETRY_AFTER = re.compile(r"try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(ms|s))?")
+MAX_WAIT_S = 120.0
+
+
+class DailyLimitReached(RuntimeError):
+    """The provider's daily quota is used up: waiting minutes will not help."""
 
 
 def _retry_after_seconds(message: str) -> float:
     m = _RETRY_AFTER.search(message)
-    if not m:
+    if not m or not any(m.groups()):
         return 20.0
-    minutes, value, unit = m.groups()
-    seconds = float(value) / 1000 if unit == "ms" else float(value)
-    return seconds + 60 * float(minutes or 0)
+    hours, minutes, value, unit = m.groups()
+    seconds = 0.0 if value is None else (float(value) / 1000 if unit == "ms" else float(value))
+    return seconds + 60 * float(minutes or 0) + 3600 * float(hours or 0)
 
 
 def litellm_chat(
@@ -98,7 +103,12 @@ def litellm_chat(
             resp = litellm.completion(**kwargs)
             break
         except litellm.RateLimitError as e:
-            time.sleep(min(_retry_after_seconds(str(e)) + 1.0, 120.0))
+            wait = _retry_after_seconds(str(e))
+            if "per day" in str(e) or "(TPD)" in str(e) or "(RPD)" in str(e) or wait > MAX_WAIT_S:
+                raise DailyLimitReached(
+                    f"{model}: daily quota reached, retry in about {wait / 60:.0f} min. {str(e)[:160]}"
+                ) from e
+            time.sleep(wait + 1.0)
     else:
         raise RuntimeError(f"{model}: still rate-limited after {MAX_RATE_LIMIT_WAITS} waits")
     latency = time.perf_counter() - start

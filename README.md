@@ -45,20 +45,31 @@ Rolling-origin backtest, 3 windows of 28 days, each forecast only from earlier d
 
 TSB's smoothing constants (0.1) were fixed before the backtest, not tuned on it. Its lead over the 28-day moving average is small overall; it is clearer on intermittent and lumpy products (130 of the 150), where it decays after runs of zero sales while Croston keeps its last estimate.
 
-### LLM benchmark
+### LLM benchmark (measured, test split)
 
-Run `scripts/bench.sh` (needs a free Groq key). It writes [results/llm_benchmark.md](results/llm_benchmark.md) and prints the headline numbers with `scripts/cv_numbers.py`. Default models: `groq/openai/gpt-oss-20b` and `groq/openai/gpt-oss-120b`. The judge is `groq/openai/gpt-oss-120b`, which never rates its own answers, so it judges the 40 answers of the 20b model; add a local model with `MODELS=...,ollama/qwen2.5:3b`.
+20 test questions never used to write the prompts (router v2, writer v1, baseline v2), run on Groq through LiteLLM on 2026-12-07, 0 provider errors. "Correct" means every expected number and product appears in the answer; full table and failure types in [results/llm_benchmark.md](results/llm_benchmark.md).
+
+| Model | Pipeline correct | Baseline correct | Pipeline right tool | Pipeline median latency |
+| --- | --- | --- | --- | --- |
+| gpt-oss-20b | 100 % | 45 % | 100 % | 0.6 s |
+| gpt-oss-120b | 95 % | 70 % | 90 % | 0.93 s |
+
+- The baseline fails where it has to compute over the table: it misses products in the best-seller lists, counts 42 products at risk instead of 54 or declines to count them, and gets reorder quantities wrong.
+- The single pipeline failure (gpt-oss-120b) is an over-cautious refusal: the router answered "no tool" to an "explain the reorder" question.
+- LLM-as-a-judge (gpt-oss-120b, never on its own answers) accepted 100 % of the gpt-oss-20b pipeline answers and 45 % of its baseline answers. The judge is not calibrated yet: label `eval/annotations.csv` and run `python -m eval.kappa score`.
+- The test questions come from templates with exact product codes, so the pipeline is close to its ceiling there. `eval/questions_hard.yaml` (misspelled codes, numbers in words, French category names, 5 questions to refuse) is the harder check: run it with `SETS=hard ./scripts/bench.sh`. The Groq free tier allows 200,000 tokens per model per day, which the runs above used up.
 
 ### What is verified
 
 | Check | Status |
 | --- | --- |
-| Unit and API tests (`pytest`, 14 tests, offline with a scripted fake LLM) | passing |
+| Unit and API tests (`pytest`, 21 tests, offline with a scripted fake LLM) | passing |
 | Scoring sanity check: an oracle that calls the gold tool scores 100 %, a model that answers nothing scores 0 % | passing |
 | Same tool results on SQLite and PostgreSQL 16 for all 40 questions | 0 differences |
 | API served by uvicorn on PostgreSQL (`/health`, `/tools`, `/eval/runs`) | working |
 | Kubernetes manifests against the 1.37 schemas (`kubernetes-validate --strict`) | passing |
-| LLM benchmark, judge calibration, kind deployment, GitLab pipeline | to run (below) |
+| LLM benchmark on the test split (2 models x pipeline/baseline) | done, results above |
+| Hard split, judge calibration, Langfuse traces, kind deployment, GitLab pipeline | to run (below) |
 
 ## Quickstart
 
@@ -110,7 +121,7 @@ kubectl -n lumen port-forward svc/lumen-api 8000:80
 
 - The 40 questions come from hand-written templates filled with random products; they are not real shopkeeper questions.
 - Stock is simulated and prices are in USD (M5). The point is the method, not Tunisian figures.
-- Prompts are version 1: the dev split exists to tune them, which has not been done yet.
+- Prompts were written once and not tuned on the dev split.
 
 ## Layout
 
