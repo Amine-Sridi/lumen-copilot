@@ -214,3 +214,20 @@ def test_product_resolution_on_the_real_catalog():
     for vague in ("lait", "le thon", "couches", "pâtes", "lessive"):
         with pytest.raises(AmbiguousProduct):
             find(vague)
+
+
+def test_saying_there_is_none_left_counts_as_zero(Session):
+    from lumen.copilot import CopilotAnswer
+
+    q = {
+        "question": "Il me reste du ballon ?",
+        "gold_tool": "get_stock",
+        "gold_args": {"product_id": "HOBBIES_1_002"},
+        "required": {"numbers": ["on_hand"]},
+    }
+    gold = {"on_hand": 0}
+    for text in ("Vous n'avez plus de ballons en stock.", "Il en reste 0.", "Le ballon est en rupture."):
+        assert score(q, gold, CopilotAnswer(answer=text, variant="baseline", model="m"))["numbers_correct"]
+    assert not score(
+        q, {"on_hand": 4}, CopilotAnswer(answer="Il n'y a plus de ballons.", variant="baseline", model="m")
+    )["numbers_correct"]

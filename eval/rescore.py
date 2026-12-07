@@ -51,6 +51,11 @@ def main() -> None:
                     full_args = full_ranking_args(q)
                     gold_full = run_tool(s, q["gold_tool"], full_args) if full_args else None
                 ans = CopilotAnswer(**{k: v for k, v in row.items() if k in ANSWER_FIELDS})
+                # the saved failure_type is the scored one: recover the copilot's own reason
+                ft = ans.failure_type or ""
+                while ft.startswith("abstained_"):
+                    ft = ft.removeprefix("abstained_")
+                ans.failure_type = ft if ans.abstained and ft else None
                 row.update(score(q, gold, ans, gold_full, catalog))
                 row["gold"] = gold
             with path.open("w", encoding="utf-8") as f:

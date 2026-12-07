@@ -1,0 +1,47 @@
+[
+  {
+    "model": "groq/openai/gpt-oss-20b",
+    "variant": "pipeline",
+    "summary": {
+      "n": 60,
+      "numbers_correct": 0.9,
+      "tool_correct": 0.943,
+      "args_correct": 0.244,
+      "valid_json_first_try": 1.0,
+      "abstained": 0.3,
+      "with_unsupported_number": 0.033,
+      "judge_acceptable": 0.8,
+      "provider_errors": 0,
+      "median_latency_s": 0.56,
+      "cost_usd_per_1000": 0.0,
+      "failures": {
+        "abstained_no_tool": 2,
+        "abstained_unsupported_number": 2,
+        "answered_instead_of_asking": 1,
+        "wrong_or_missing_number": 1
+      }
+    }
+  },
+  {
+    "model": "groq/openai/gpt-oss-20b",
+    "variant": "baseline",
+    "summary": {
+      "n": 60,
+      "numbers_correct": 0.467,
+      "tool_correct": null,
+      "args_correct": null,
+      "valid_json_first_try": null,
+      "abstained": 0.0,
+      "with_unsupported_number": 0.55,
+      "judge_acceptable": 0.475,
+      "provider_errors": 0,
+      "median_latency_s": 0.64,
+      "cost_usd_per_1000": 0.0,
+      "failures": {
+        "answered_instead_of_asking": 6,
+        "missing_product": 9,
+        "wrong_or_missing_number": 17
+      }
+    }
+  }
+]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from lumen.checker import extract_numbers, matches, product_ids, unsupported_numbers
@@ -38,6 +39,12 @@ def same_call(tool: str | None, args: dict | None, gold_tool: str, gold_args: di
         got["product_id"] = str(got["product_id"]).strip().upper()
     return True, got == want
 
+
+# "Vous n'avez plus de harissa" answers "0 in stock" as well as the digit does.
+ZERO_WORDS = re.compile(
+    r"\b(plus de|plus d'|plus aucun|aucun|aucune|pas de|pas d'|z[ée]ro|rupture|[ée]puis[ée]|n'en reste|vide)\b",
+    re.IGNORECASE,
+)
 
 RANK_KEY = {"top_sellers": "units_sold", "at_risk_products": "days_of_cover"}
 FULL_N = {"top_sellers": 20, "at_risk_products": 50}
@@ -123,7 +130,10 @@ def score(
     exp_numbers, exp_ids = expected_values(gold_result, question["required"])
     found_numbers = extract_numbers(ans.answer)
     found_ids = product_ids(ans.answer) | (mentioned_products(ans.answer, catalog) if catalog else set())
-    missing_numbers = [e for e in exp_numbers if not any(matches(f, e) for f in found_numbers)]
+    says_zero = bool(ZERO_WORDS.search(ans.answer))
+    missing_numbers = [
+        e for e in exp_numbers if not any(matches(f, e) for f in found_numbers) and not (e == 0 and says_zero)
+    ]
     key = RANK_KEY.get(question["gold_tool"])
     if gold_full is not None and key and question["required"].get("ids"):
         missing_ids = _missing_ranked_ids(gold_result, gold_full, key, found_ids)

@@ -47,6 +47,21 @@ Rolling-origin backtest, 3 windows of 28 days, each forecast only from earlier d
 
 TSB's smoothing constants (0.1) were fixed before the backtest, not tuned on it. Its lead over the 28-day moving average is small overall; it is clearer on intermittent and lumpy products (130 of the 150), where it decays after runs of zero sales while Croston keeps its last estimate.
 
+### LLM benchmark (measured, realistic split)
+
+60 questions written by hand the way a shopkeeper talks (product names, typos, everyday words, periods and delays in words, 7 vague products that call for a clarifying question, 8 questions the data cannot answer), run with gpt-oss-20b on Groq through LiteLLM on 2026-12-07, 0 provider errors. Full table in [results/llm_benchmark_real.md](results/llm_benchmark_real.md).
+
+| | Pipeline | Baseline (LLM reads the whole table) |
+| --- | --- | --- |
+| Correct answers | **54/60 (90 %)**, 95 % interval 80-95 % | 28/60 (47 %), 95 % interval 35-59 % |
+| Stock, cover, reorder, explain (33) | 29/33 | 19/33 |
+| Best sellers, stock-out risk (12) | 11/12 | 0/12 |
+| Vague product: asks which one (7) | 6/7 | 1/7 |
+| No data: says so (8) | 8/8 | 8/8 |
+| Judge (gpt-oss-120b) accepts | 80 % | 48 % |
+
+On the same questions the pipeline is right where the baseline is wrong 28 times, and the reverse happens twice (McNemar exact test, p < 0.001). The six pipeline failures, read one by one: twice the number check rejected an answer that compared stock with "a week" (7 days, a number the tool did not return) and the copilot abstained; twice the router answered "no tool" to answerable questions; once it left out the count of products at risk; once the router picked "lait entier" for "le lait" instead of asking which milk.
+
 ### LLM benchmark (measured, test split)
 
 20 test questions never used to write the prompts (router v2, writer v1, baseline v2), run on Groq through LiteLLM on 2026-12-07, 0 provider errors. "Correct" means every expected number and product appears in the answer; full table and failure types in [results/llm_benchmark.md](results/llm_benchmark.md).
@@ -65,13 +80,14 @@ TSB's smoothing constants (0.1) were fixed before the backtest, not tuned on it.
 
 | Check | Status |
 | --- | --- |
-| Unit and API tests (`pytest`, 21 tests, offline with a scripted fake LLM) | passing |
+| Unit and API tests (`pytest`, 25 tests, offline with a scripted fake LLM) | passing |
 | Scoring sanity check: an oracle that calls the gold tool scores 100 %, a model that answers nothing scores 0 % | passing |
 | Same tool results on SQLite and PostgreSQL 16 for all 40 questions | 0 differences |
 | API served by uvicorn on PostgreSQL (`/health`, `/tools`, `/eval/runs`) | working |
 | Kubernetes manifests against the 1.37 schemas (`kubernetes-validate --strict`) | passing |
 | LLM benchmark on the test split (2 models x pipeline/baseline) | done, results above |
-| Realistic and hard splits, judge calibration, Langfuse traces, kind deployment, GitLab pipeline | to run (below) |
+| LLM benchmark on the realistic split (60 questions, gpt-oss-20b) | done, results above |
+| Hard split, judge calibration, Langfuse traces, kind deployment, GitLab pipeline | to run (below) |
 
 ## Quickstart
 
