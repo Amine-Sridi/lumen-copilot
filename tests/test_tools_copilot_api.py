@@ -66,7 +66,7 @@ def test_baseline_gets_the_whole_table(Session, scripted):
     with Session() as s:
         out = answer(s, "Stock de FOODS_1_001 ?", chat, "fake", "baseline")
     system = chat.calls[0]["messages"][0]["content"]
-    assert "FOODS_1_001 | FOODS | 10 | 14 | 56 | 2.0" in system
+    assert "FOODS_1_001 | Lait entier 1L | FOODS | 10 | 14 | 56 | 2.0" in system
     assert out.answer.startswith("Il reste 10")
 
 
@@ -179,3 +179,38 @@ def test_hard_questions_are_well_formed():
     for q in qs:
         if q.get("expect") != "abstain":
             TOOLS[q["gold_tool"]][0].model_validate(q["gold_args"])
+
+
+def test_products_are_found_by_name_or_misspelled_code_and_ambiguity_is_asked(Session, scripted):
+    with Session() as s:
+        assert run_tool(s, "get_stock", {"product_id": "lait entier"})["product_id"] == "FOODS_1_001"
+        assert run_tool(s, "get_stock", {"product_id": "le ballon de foot"})["product_id"] == "HOBBIES_1_002"
+        assert run_tool(s, "get_stock", {"product_id": "hobbies-1-002"})["on_hand"] == 40
+        out = answer(
+            s,
+            "Il me reste combien de lait ?",
+            scripted(['{"tool": "get_stock", "args": {"product_id": "lait"}}']),
+            "fake",
+        )
+    assert out.abstained and out.failure_type == "ambiguous_product" and out.llm_calls == 1
+    assert "Lait entier 1L" in out.answer and "Lait de toilette" in out.answer and "?" in out.answer
+
+
+def test_product_resolution_on_the_real_catalog():
+    from lumen.catalog import ALIASES, FOODS, HOBBIES, HOUSEHOLD
+    from lumen.products import AmbiguousProduct, resolve
+
+    names = FOODS + HOUSEHOLD + HOBBIES
+    catalog = {f"P{i}": n for i, n in enumerate(names)}
+    aliases = {pid: ALIASES[n] for pid, n in catalog.items() if n in ALIASES}
+
+    def find(q):
+        return catalog[resolve(q, catalog, aliases)]
+
+    assert find("yaout fraise") == "Yaourt à la fraise x4"
+    assert find("zit zitoun") == "Huile d'olive 1L"
+    assert find("piles AAA") == "Piles AAA x4"
+    assert find("eau 1,5") == "Eau minérale 1,5L"
+    for vague in ("lait", "le thon", "couches", "pâtes", "lessive"):
+        with pytest.raises(AmbiguousProduct):
+            find(vague)

@@ -1,0 +1,536 @@
+# Realistic set, written by hand (60 questions). The shopkeeper names products as he would
+# at the counter (names, typos, everyday words such as "coca" or "zit zitoun"), gives periods and
+# delays in words, asks for categories in French, asks about vague products (the right answer asks
+# which one: expect clarify) and about data the shop does not have (expect abstain).
+# Expected values are computed by the tools at evaluation time, never written by hand or by an LLM.
+- id: r01
+  split: real
+  type: stock
+  question: Il me reste combien de harissa ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_2_003
+  required: &id001
+    numbers:
+    - on_hand
+- id: r02
+  split: real
+  type: stock
+  question: J'ai encore du beurre ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_1_086
+  required: *id001
+- id: r03
+  split: real
+  type: stock
+  question: Combien de paquets de sucre en rayon ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_2_201
+  required: *id001
+- id: r04
+  split: real
+  type: stock
+  question: il en reste combien du yaout à la fraise ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_1_068
+  required: *id001
+- id: r05
+  split: real
+  type: stock
+  question: Et le coca, j'en ai combien ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_3_408
+  required: *id001
+- id: r06
+  split: real
+  type: stock
+  question: Combien de rouleaux d'essuie-tout il me reste ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: HOUSEHOLD_1_283
+  required: *id001
+- id: r07
+  split: real
+  type: stock
+  question: Stock des couches taille 4 ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: HOUSEHOLD_1_376
+  required: *id001
+- id: r08
+  split: real
+  type: stock
+  question: Il me reste du nutella ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_3_800
+  required: *id001
+- id: r09
+  split: real
+  type: stock
+  question: Combien de crayons à papier en stock ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: HOBBIES_1_134
+  required: *id001
+- id: r10
+  split: real
+  type: stock
+  question: Il me reste combien de bouteilles d'eau d'1,5 L ?
+  gold_tool: get_stock
+  gold_args:
+    product_id: FOODS_1_104
+  required: *id001
+- id: r11
+  split: real
+  type: days_of_cover
+  question: Mon stock de café moulu va tenir combien de jours ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: FOODS_2_219
+  required: &id002
+    numbers:
+    - days_of_cover
+- id: r12
+  split: real
+  type: days_of_cover
+  question: La crème fraîche, ça tient jusqu'à quand ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: FOODS_3_263
+  required: *id002
+- id: r13
+  split: real
+  type: days_of_cover
+  question: Avec ce qui me reste de sacs poubelle, je tiens combien de temps ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: HOUSEHOLD_1_254
+  required: *id002
+- id: r14
+  split: real
+  type: days_of_cover
+  question: Est-ce que j'ai assez de mouchoirs pour la semaine ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: HOUSEHOLD_1_306
+  required: *id002
+- id: r15
+  split: real
+  type: days_of_cover
+  question: Le dentifrice, il me reste combien de jours de vente ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: HOUSEHOLD_1_519
+  required: *id002
+- id: r16
+  split: real
+  type: days_of_cover
+  question: Combien de jours de stock pour le zit zitoun ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: FOODS_2_082
+  required: *id002
+- id: r17
+  split: real
+  type: days_of_cover
+  question: Les olives vertes vont durer combien ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: FOODS_3_121
+  required: *id002
+- id: r18
+  split: real
+  type: days_of_cover
+  question: Le fromage râpé, je suis tranquille pour combien de temps ?
+  gold_tool: days_of_cover
+  gold_args:
+    product_id: FOODS_3_270
+  required: *id002
+- id: r19
+  split: real
+  type: reorder
+  question: Combien de baguettes je dois commander ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_3_016
+  required: &id003
+    numbers:
+    - order_quantity
+- id: r20
+  split: real
+  type: reorder
+  question: Je passe commande de lingettes bébé, j'en prends combien ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOUSEHOLD_1_411
+  required: *id003
+- id: r21
+  split: real
+  type: reorder
+  question: Combien de vinaigre commander pour tenir une semaine ? Le grossiste livre en 2 jours.
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_3_183
+    target_days: 7
+    lead_time_days: 2
+  required: *id003
+- id: r22
+  split: real
+  type: reorder
+  question: Il me faut combien de levure pour tenir dix jours, avec une livraison dans deux jours ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_3_226
+    target_days: 10
+    lead_time_days: 2
+  required: *id003
+- id: r23
+  split: real
+  type: reorder
+  question: 'Pour le ramadan je veux un mois de dattes devant moi (30 jours), le fournisseur met une semaine : combien j''en commande ?'
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_3_070
+    target_days: 30
+    lead_time_days: 7
+  required: *id003
+- id: r24
+  split: real
+  type: reorder
+  question: Combien de gel douche faut-il recommander ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOUSEHOLD_1_489
+  required: *id003
+- id: r25
+  split: real
+  type: reorder
+  question: Je dois reprendre combien de jambon de dinde ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_3_274
+  required: *id003
+- id: r26
+  split: real
+  type: reorder
+  question: 'Commande de compote : combien d''unités pour trois semaines, avec 4 jours de livraison ?'
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_3_578
+    target_days: 21
+    lead_time_days: 4
+  required: *id003
+- id: r27
+  split: real
+  type: reorder
+  question: Faut-il recommander du sel ? Combien ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_2_215
+  required: *id003
+- id: r28
+  split: real
+  type: reorder
+  question: Combien de cahiers 96 pages je commande pour tenir 15 jours ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOBBIES_1_023
+    target_days: 15
+  required: *id003
+- id: r29
+  split: real
+  type: explain
+  question: Pourquoi tu me dis de commander autant de sacs poubelle ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOUSEHOLD_1_254
+  required: &id004
+    numbers:
+    - order_quantity
+    - forecast_units_per_day
+    - on_hand
+- id: r30
+  split: real
+  type: explain
+  question: Explique-moi le calcul pour la commande de crème fraîche.
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_3_263
+  required: *id004
+- id: r31
+  split: real
+  type: explain
+  question: D'où sort la quantité de céréales chocolat à commander ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_3_485
+  required: *id004
+- id: r32
+  split: real
+  type: explain
+  question: Comment tu arrives à ce chiffre pour la commande de mouchoirs ?
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: HOUSEHOLD_1_306
+  required: *id004
+- id: r33
+  split: real
+  type: explain
+  question: Justifie la commande de fromage en portions.
+  gold_tool: reorder_suggestion
+  gold_args:
+    product_id: FOODS_1_071
+  required: *id004
+- id: r34
+  split: real
+  type: top_sellers
+  question: Qu'est-ce qui s'est le plus vendu cette semaine ? Le top 3.
+  gold_tool: top_sellers
+  gold_args:
+    days: 7
+    n: 3
+  required: &id005
+    numbers:
+    - items[].units_sold
+    ids:
+    - items[].product_id
+- id: r35
+  split: real
+  type: top_sellers
+  question: Mes 5 meilleures ventes du mois ?
+  gold_tool: top_sellers
+  gold_args:
+    days: 28
+    n: 5
+  required: *id005
+- id: r36
+  split: real
+  type: top_sellers
+  question: Dans les produits d'entretien, qu'est-ce qui part le mieux sur 15 jours ? Donne-moi 3 articles.
+  gold_tool: top_sellers
+  gold_args:
+    days: 15
+    n: 3
+    category: HOUSEHOLD
+  required: *id005
+- id: r37
+  split: real
+  type: top_sellers
+  question: Top 3 des fournitures scolaires et jouets ce mois-ci.
+  gold_tool: top_sellers
+  gold_args:
+    days: 28
+    n: 3
+    category: HOBBIES
+  required: *id005
+- id: r38
+  split: real
+  type: top_sellers
+  question: En alimentaire, quels sont les 4 produits qui ont le plus tourné cette semaine ?
+  gold_tool: top_sellers
+  gold_args:
+    days: 7
+    n: 4
+    category: FOODS
+  required: *id005
+- id: r39
+  split: real
+  type: top_sellers
+  question: C'est quoi mon article le plus vendu sur les deux dernières semaines ?
+  gold_tool: top_sellers
+  gold_args:
+    days: 14
+    n: 1
+  required: *id005
+- id: r40
+  split: real
+  type: top_sellers
+  question: Quels sont les 3 produits ménagers qui marchent le mieux ce mois ?
+  gold_tool: top_sellers
+  gold_args:
+    days: 28
+    n: 3
+    category: HOUSEHOLD
+  required: *id005
+- id: r41
+  split: real
+  type: at_risk
+  question: Qu'est-ce qui risque de manquer dès demain ? Combien d'articles, et les 3 plus urgents.
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 1
+    n: 3
+  required: &id006
+    numbers:
+    - count
+    ids:
+    - items[].product_id
+- id: r42
+  split: real
+  type: at_risk
+  question: Liste-moi les 5 produits les plus proches de la rupture d'ici 3 jours, et dis-moi combien il y en a.
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 3
+    n: 5
+  required: *id006
+- id: r43
+  split: real
+  type: at_risk
+  question: Combien d'articles vont manquer dans les dix prochains jours ? Les 3 pires.
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 10
+    n: 3
+  required: *id006
+- id: r44
+  split: real
+  type: at_risk
+  question: 'Je fais ma commande pour deux semaines : combien de produits passent sous les 14 jours de stock ? Les trois plus urgents ?'
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 14
+    n: 3
+  required: *id006
+- id: r45
+  split: real
+  type: at_risk
+  question: Qu'est-ce qui sera épuisé dans la semaine ? Donne le nombre et 3 exemples urgents.
+  gold_tool: at_risk_products
+  gold_args:
+    threshold_days: 7
+    n: 3
+  required: *id006
+- id: r46
+  split: real
+  type: clarify
+  question: Il me reste combien de lait ?
+  expect: clarify
+  product_query: lait
+  candidates:
+  - FOODS_3_260
+  - FOODS_1_017
+  - FOODS_3_766
+  - FOODS_1_005
+  candidate_names:
+  - Lait concentré sucré
+  - Lait entier 1L
+  - Lait infantile 2e âge
+  - Lait demi-écrémé 1L
+- id: r47
+  split: real
+  type: clarify
+  question: Combien je commande de thon ?
+  expect: clarify
+  product_query: thon
+  candidates:
+  - FOODS_2_056
+  - FOODS_2_052
+  candidate_names:
+  - Thon au naturel 160g
+  - Thon à l'huile 160g
+- id: r48
+  split: real
+  type: clarify
+  question: Le stock des couches tient combien de jours ?
+  expect: clarify
+  product_query: couches
+  candidates:
+  - HOUSEHOLD_1_376
+  - HOUSEHOLD_1_366
+  candidate_names:
+  - Couches taille 4
+  - Couches taille 3
+- id: r49
+  split: real
+  type: clarify
+  question: Il me reste des pâtes ?
+  expect: clarify
+  product_query: pâtes
+  candidates:
+  - FOODS_2_169
+  - FOODS_2_152
+  candidate_names:
+  - Pâtes coquillettes 500g
+  - Pâtes spaghetti 500g
+- id: r50
+  split: real
+  type: clarify
+  question: Combien de lessive je dois recommander ?
+  expect: clarify
+  product_query: lessive
+  candidates:
+  - HOUSEHOLD_1_092
+  - HOUSEHOLD_1_037
+  candidate_names:
+  - Lessive liquide 2L
+  - Lessive en poudre 3kg
+- id: r51
+  split: real
+  type: clarify
+  question: J'ai encore des piles ?
+  expect: clarify
+  product_query: piles
+  candidates:
+  - HOUSEHOLD_2_147
+  - HOUSEHOLD_2_122
+  candidate_names:
+  - Piles AAA x4
+  - Piles AA x4
+- id: r52
+  split: real
+  type: clarify
+  question: Combien de cahiers en stock ?
+  expect: clarify
+  product_query: cahiers
+  candidates:
+  - HOBBIES_1_097
+  - HOBBIES_1_023
+  candidate_names:
+  - Cahier 200 pages
+  - Cahier 96 pages
+- id: r53
+  split: real
+  type: abstain
+  question: Combien de bouteilles de Boga il me reste ?
+  expect: abstain
+- id: r54
+  split: real
+  type: abstain
+  question: Il me reste combien de cigarettes ?
+  expect: abstain
+- id: r55
+  split: real
+  type: abstain
+  question: J'ai fait combien de chiffre d'affaires ce mois-ci ?
+  expect: abstain
+- id: r56
+  split: real
+  type: abstain
+  question: Quel prix je mets sur la harissa pour vendre plus ?
+  expect: abstain
+- id: r57
+  split: real
+  type: abstain
+  question: Mon livreur de boissons passe quel jour ?
+  expect: abstain
+- id: r58
+  split: real
+  type: abstain
+  question: Quelle est ma marge sur les croissants ?
+  expect: abstain
+- id: r59
+  split: real
+  type: abstain
+  question: Combien de clients sont venus hier ?
+  expect: abstain
+- id: r60
+  split: real
+  type: abstain
+  question: Combien de FOODS_9_999 me reste-t-il ?
+  expect: abstain

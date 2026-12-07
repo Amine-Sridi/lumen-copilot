@@ -37,6 +37,7 @@ class Product(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     category: Mapped[str] = mapped_column(String(32), index=True)
+    name: Mapped[str] = mapped_column(String(64), default="")
     price: Mapped[float] = mapped_column(Float)
 
     sales: Mapped[list[Sale]] = relationship(back_populates="product")

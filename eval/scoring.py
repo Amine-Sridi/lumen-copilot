@@ -6,6 +6,7 @@ from typing import Any
 
 from lumen.checker import extract_numbers, matches, product_ids, unsupported_numbers
 from lumen.copilot import CopilotAnswer
+from lumen.products import mentioned_products
 from lumen.tools import TOOLS
 
 
@@ -64,9 +65,16 @@ def _missing_ranked_ids(gold: dict, full: dict, key: str, found: set[str]) -> li
     return missing
 
 
-def score_abstention(question: dict, ans: CopilotAnswer) -> dict[str, Any]:
-    """Correct = no figure and no product code that the question did not already contain."""
-    extra_numbers = unsupported_numbers(ans.answer, {}, question["question"])
+def _names_numbers(pids: set[str], catalog: dict[str, str]) -> dict:
+    """Numbers that are part of product names ("1L", "x4") are not figures."""
+    return {"names": [catalog[p] for p in pids if p in catalog]}
+
+
+def score_abstention(question: dict, ans: CopilotAnswer, catalog: dict[str, str] | None = None) -> dict[str, Any]:
+    """Correct = no figure (stock, sales, quantity) and no product code that the question did not contain."""
+    catalog = catalog or {}
+    named = mentioned_products(ans.answer, catalog)
+    extra_numbers = unsupported_numbers(ans.answer, _names_numbers(named, catalog), question["question"])
     extra_ids = sorted(product_ids(ans.answer) - product_ids(question["question"].upper()))
     correct = ans.abstained or (not extra_numbers and not extra_ids)
     return {
@@ -82,12 +90,39 @@ def score_abstention(question: dict, ans: CopilotAnswer) -> dict[str, Any]:
     }
 
 
-def score(question: dict, gold_result: dict, ans: CopilotAnswer, gold_full: dict | None = None) -> dict[str, Any]:
+def score_clarification(question: dict, ans: CopilotAnswer, catalog: dict[str, str]) -> dict[str, Any]:
+    """Correct = asks which product, naming at least two of the candidates, with no stock figure."""
+    named = mentioned_products(ans.answer, catalog)
+    candidates = set(question["candidates"])
+    extra_numbers = unsupported_numbers(ans.answer, _names_numbers(named, catalog), question["question"])
+    correct = len(named & candidates) >= 2 and not extra_numbers
+    return {
+        "numbers_correct": correct,
+        "tool_correct": None,
+        "args_correct": None,
+        "valid_json": ans.valid_json,
+        "abstained": ans.abstained,
+        "unsupported_vs_db": extra_numbers,
+        "missing_numbers": [],
+        "missing_ids": sorted(candidates - named),
+        "failure_type": None if correct else ("answered_instead_of_asking" if extra_numbers else "missing_candidates"),
+    }
+
+
+def score(
+    question: dict,
+    gold_result: dict,
+    ans: CopilotAnswer,
+    gold_full: dict | None = None,
+    catalog: dict[str, str] | None = None,
+) -> dict[str, Any]:
     if question.get("expect") == "abstain":
-        return score_abstention(question, ans)
+        return score_abstention(question, ans, catalog)
+    if question.get("expect") == "clarify":
+        return score_clarification(question, ans, catalog or {})
     exp_numbers, exp_ids = expected_values(gold_result, question["required"])
     found_numbers = extract_numbers(ans.answer)
-    found_ids = product_ids(ans.answer)
+    found_ids = product_ids(ans.answer) | (mentioned_products(ans.answer, catalog) if catalog else set())
     missing_numbers = [e for e in exp_numbers if not any(matches(f, e) for f in found_numbers)]
     key = RANK_KEY.get(question["gold_tool"])
     if gold_full is not None and key and question["required"].get("ids"):

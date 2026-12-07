@@ -13,11 +13,12 @@ import json
 from pathlib import Path
 
 import yaml
+from sqlalchemy import select
 
 from eval.run_eval import QUESTIONS, benchmark_markdown, summarise
 from eval.scoring import full_ranking_args, score
 from lumen.copilot import CopilotAnswer
-from lumen.db import make_session_factory
+from lumen.db import Product, make_session_factory
 from lumen.tools import run_tool
 
 ANSWER_FIELDS = {f.name for f in dataclasses.fields(CopilotAnswer)}
@@ -35,6 +36,7 @@ def main() -> None:
     Session = make_session_factory()
     results, judge_model, split = [], None, "test"
     with Session() as s:
+        catalog = dict(s.execute(select(Product.id, Product.name)).all())
         for path in sorted(args.run.glob("*.jsonl")):
             rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
             for row in rows:
@@ -42,14 +44,14 @@ def main() -> None:
                 split = q["split"]
                 if row.get("failure_type") == "provider_error":
                     continue
-                if q.get("expect") == "abstain":
+                if q.get("expect") in ("abstain", "clarify"):
                     gold, gold_full = {}, None
                 else:
                     gold = run_tool(s, q["gold_tool"], q["gold_args"])
                     full_args = full_ranking_args(q)
                     gold_full = run_tool(s, q["gold_tool"], full_args) if full_args else None
                 ans = CopilotAnswer(**{k: v for k, v in row.items() if k in ANSWER_FIELDS})
-                row.update(score(q, gold, ans, gold_full))
+                row.update(score(q, gold, ans, gold_full, catalog))
                 row["gold"] = gold
             with path.open("w", encoding="utf-8") as f:
                 for row in rows:

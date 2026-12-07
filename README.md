@@ -18,15 +18,17 @@ flowchart LR
 ```
 
 - **Tools** (`lumen/tools.py`): `get_stock`, `top_sellers`, `days_of_cover`, `at_risk_products`, `reorder_suggestion`. The LLM chooses one and its arguments; it never writes SQL.
+- **Product resolution** (`lumen/products.py`): the shopkeeper names products as at the counter ("la harissa", "yaout fraise", "coca", "zit zitoun", "foods 3 090"). Code finds the product from its name, a typo, an everyday word or a misspelled code. When several products fit ("le lait": demi-écrémé, entier, concentré, infantile), the copilot asks which one instead of guessing. The router can also answer "no tool" when the data cannot answer (turnover, margins, prices, deliveries).
 - **Number check** (`lumen/checker.py`): extracts every number from the answer (French formats included) and rejects any that is not in the tool result or the question.
 - **Baseline** (`answer_baseline`): the same LLM receives a table of all 150 products with the formulas and answers directly. The benchmark compares both.
 - **LiteLLM** (`lumen/llm.py`): one function for every call, so changing model is a config string. Calls are traced in **Langfuse** when its keys are set, with the prompt name and version (`prompts/*.txt`) as metadata.
-- **Evaluation** (`eval/`): 40 questions, 6 types, split 20 dev / 20 test. Expected answers are computed by the tools, never by an LLM. Metrics: answers with all expected numbers and products, right tool, valid JSON on first try, abstentions, latency, cost per 1,000 questions, failure types. An **LLM-as-a-judge** (a different model) rates each answer, and `eval/kappa.py` measures its agreement with human labels (Cohen's kappa).
+- **Evaluation** (`eval/`): three question sets. `questions_real.yaml`: 60 realistic questions written by hand (product names, typos, periods and delays in words, French category names, 7 vague products that call for a clarifying question, 8 questions the data cannot answer). `questions.yaml`: 40 templated questions with exact codes (20 dev / 20 test). `questions_hard.yaml`: 20 harder questions with codes. Expected answers are computed by the tools, never by an LLM. Metrics: answers with all expected numbers and products, right tool, valid JSON on first try, abstentions, latency, cost per 1,000 questions, failure types. An **LLM-as-a-judge** (a different model) rates each answer, and `eval/kappa.py` measures its agreement with human labels (Cohen's kappa).
 - **API** (`lumen/api.py`): FastAPI with `/ask`, `/tools/{name}`, `/eval/runs` (background evaluation, results stored with SQLAlchemy).
 
 ## Data
 
 - **Sales**: the public M5 dataset (Walmart), store CA_1, 150 products drawn with a fixed seed, last 365 days. 56.3 % of product-days have zero sales, close to the irregular demand of a small shop. Downloaded from Nixtla's mirror by `scripts/download_data.sh`; not stored in git.
+- **Product names**: M5 only has codes, so each of the 150 products gets an invented French shop name (`lumen/catalog.py`), with deliberately close pairs (two milks, two tunas, two nappy sizes). Sales, stock and prices stay those of M5 (prices in USD).
 - **Stock**: simulated, because M5 has none. A weekly stock check reorders up to 21 days of sales when stock falls under 7 days, with 3 days of lead time; demand above stock is lost (6.1 % of demand in the simulation). See `lumen/seed.py`.
 
 ## Results
@@ -69,7 +71,7 @@ TSB's smoothing constants (0.1) were fixed before the backtest, not tuned on it.
 | API served by uvicorn on PostgreSQL (`/health`, `/tools`, `/eval/runs`) | working |
 | Kubernetes manifests against the 1.37 schemas (`kubernetes-validate --strict`) | passing |
 | LLM benchmark on the test split (2 models x pipeline/baseline) | done, results above |
-| Hard split, judge calibration, Langfuse traces, kind deployment, GitLab pipeline | to run (below) |
+| Realistic and hard splits, judge calibration, Langfuse traces, kind deployment, GitLab pipeline | to run (below) |
 
 ## Quickstart
 
@@ -119,7 +121,8 @@ kubectl -n lumen port-forward svc/lumen-api 8000:80
 
 ## Limits
 
-- The 40 questions come from hand-written templates filled with random products; they are not real shopkeeper questions.
+- No question comes from a real shopkeeper: the realistic set imitates how they talk, it does not replace field data.
+- Product names are invented and mapped to M5 codes; a product's sales history has nothing to do with its name.
 - Stock is simulated and prices are in USD (M5). The point is the method, not Tunisian figures.
 - Prompts were written once and not tuned on the dev split.
 

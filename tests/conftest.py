@@ -26,9 +26,9 @@ def Session(tmp_path):
         # C: never sold, 3 in stock
         s.add_all(
             [
-                Product(id="FOODS_1_001", category="FOODS", price=2.5),
-                Product(id="HOBBIES_1_002", category="HOBBIES", price=9.99),
-                Product(id="HOUSEHOLD_1_003", category="HOUSEHOLD", price=4.0),
+                Product(id="FOODS_1_001", category="FOODS", name="Lait entier 1L", price=2.5),
+                Product(id="HOBBIES_1_002", category="HOBBIES", name="Ballon de football", price=9.99),
+                Product(id="HOUSEHOLD_1_003", category="HOUSEHOLD", name="Lait de toilette", price=4.0),
             ]
         )
         for i in range(365):

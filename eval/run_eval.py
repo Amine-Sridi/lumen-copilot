@@ -16,16 +16,18 @@ import argparse
 import json
 import statistics
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import yaml
+from sqlalchemy import select
 
 from eval.judge import judge
 from eval.scoring import full_ranking_args, score
 from lumen.copilot import answer
-from lumen.db import EvalRun, EvalScore, make_session_factory
+from lumen.db import EvalRun, EvalScore, Product, make_session_factory
 from lumen.llm import ChatFn, DailyLimitReached, litellm_chat
 from lumen.tools import run_tool
 
@@ -75,18 +77,23 @@ def run_one(
     judge_model: str | None = None,
     judge_chat: ChatFn | None = None,
     sleep_s: float = 0.0,
+    on_row: Callable[[dict], None] | None = None,
+    record: bool = True,
 ) -> tuple[dict, list[dict]]:
+    """Answer and score every question. `on_row` saves each row as soon as it exists, so a run stopped
+    by a daily quota can resume; `record` stores the finished run in the database."""
     rows = []
     with Session() as s:
+        catalog = dict(s.execute(select(Product.id, Product.name)).all())
         for q in questions:
-            if q.get("expect") == "abstain":
+            if q.get("expect") in ("abstain", "clarify"):
                 gold, full_args = {}, None
             else:
                 gold, full_args = run_tool(s, q["gold_tool"], q["gold_args"]), full_ranking_args(q)
             gold_full = run_tool(s, q["gold_tool"], full_args) if full_args else None
             try:
                 ans = answer(s, q["question"], chat, model, variant)
-                row = {**ans.to_dict(), **score(q, gold, ans, gold_full)}
+                row = {**ans.to_dict(), **score(q, gold, ans, gold_full, catalog)}
             except DailyLimitReached:
                 raise  # stop the run: every later answer would fail the same way
             except Exception as e:  # a provider error is a failed answer, not a crashed run
@@ -112,6 +119,8 @@ def run_one(
                 except Exception as e:
                     row.update({"judge_acceptable": None, "judge_reason": f"judge error: {str(e)[:200]}"})
             rows.append(row)
+            if on_row:
+                on_row(row)
             if len(rows) == 3 and all(r["failure_type"] == "provider_error" for r in rows):
                 raise RuntimeError(
                     f"{model}: first 3 calls failed, check the API key or model name: {rows[0]['error']}"
@@ -119,8 +128,15 @@ def run_one(
             if sleep_s:
                 time.sleep(sleep_s)
 
-        summary = summarise(rows)
-        run = EvalRun(model=model, variant=variant, split=questions[0]["split"] if questions else "", metrics=summary)
+    summary = summarise(rows) if rows else {}
+    if record and rows:
+        summary["run_id"] = record_run(Session, model, variant, questions[0]["split"], rows, summary)
+    return summary, rows
+
+
+def record_run(Session, model: str, variant: str, split: str, rows: list[dict], summary: dict) -> int:
+    with Session() as s:
+        run = EvalRun(model=model, variant=variant, split=split, metrics=summary)
         run.scores = [
             EvalScore(
                 question_id=r["id"],
@@ -137,8 +153,7 @@ def run_one(
         ]
         s.add(run)
         s.commit()
-        summary["run_id"] = run.id
-    return summary, rows
+        return run.id
 
 
 def preflight(models: list[str], chat: ChatFn) -> list[str]:
@@ -185,9 +200,12 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--models", required=True, help="Comma-separated LiteLLM model strings")
     parser.add_argument("--variants", default="pipeline,baseline")
-    parser.add_argument("--split", default="test", choices=["dev", "test", "hard", "all"])
+    parser.add_argument("--split", default="test", choices=["dev", "test", "hard", "real", "all"])
     parser.add_argument("--questions", type=Path, default=QUESTIONS, help="Question file (eval/questions_hard.yaml)")
     parser.add_argument("--tag", default="", help="Suffix for results/llm_benchmark<_tag>.md")
+    parser.add_argument(
+        "--run-dir", type=Path, default=None, help="Fixed folder for this run: rerunning the command resumes it"
+    )
     parser.add_argument("--judge-model", default=None)
     parser.add_argument("--sleep", type=float, default=0.0, help="Pause between questions (free-tier rate limits)")
     parser.add_argument("--out", type=Path, default=Path("results"))
@@ -199,8 +217,10 @@ def main() -> None:
 
     Session = make_session_factory()
     questions = load_questions(args.split, args.questions)[: args.limit]
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    run_dir = args.out / "eval_runs" / stamp
+    if args.run_dir:
+        run_dir = args.run_dir
+    else:
+        run_dir = args.out / "eval_runs" / datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True, exist_ok=True)
 
     models = [m.strip() for m in args.models.split(",") if m.strip()]
@@ -214,22 +234,51 @@ def main() -> None:
 
     results = []
     for model in models:
-        for variant in args.variants.split(","):
-            print(f"-> {model} / {variant} on {len(questions)} {args.split} questions", flush=True)
-            summary, rows = run_one(
-                Session,
-                questions,
-                model.strip(),
-                variant.strip(),
-                litellm_chat,
-                args.judge_model,
-                litellm_chat,
-                args.sleep,
-            )
-            name = f"{model.replace('/', '_')}__{variant}.jsonl"
-            with (run_dir / name).open("w", encoding="utf-8") as f:
-                for row in rows:
+        for variant in [v.strip() for v in args.variants.split(",")]:
+            path = run_dir / f"{model.replace('/', '_')}__{variant}.jsonl"
+            done = {}
+            if path.exists():  # resume: keep answered questions, retry provider errors
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    row = json.loads(line)
+                    if row.get("failure_type") != "provider_error":
+                        done[row["id"]] = row
+            todo = [q for q in questions if q["id"] not in done]
+            print(f"-> {model} / {variant}: {len(todo)} of {len(questions)} {args.split} questions to run", flush=True)
+            with path.open("w", encoding="utf-8") as f:
+                for row in done.values():
                     f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+                f.flush()
+
+                def save(row: dict, f=f) -> None:
+                    f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+                    f.flush()
+
+                try:
+                    run_one(
+                        Session,
+                        todo,
+                        model,
+                        variant,
+                        litellm_chat,
+                        args.judge_model,
+                        litellm_chat,
+                        args.sleep,
+                        on_row=save,
+                        record=False,
+                    )
+                except DailyLimitReached as e:
+                    f.flush()
+                    raise SystemExit(
+                        f"\nStopped: {e}\nAnswers so far are saved in {run_dir}. "
+                        f"Run the same command again once the quota is back: it resumes where it stopped."
+                    ) from None
+            by_id = {}
+            for line in path.read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                by_id[row["id"]] = row
+            rows = [by_id[q["id"]] for q in questions if q["id"] in by_id]
+            summary = summarise(rows)
+            summary["run_id"] = record_run(Session, model, variant, args.split, rows, summary)
             results.append({"model": model, "variant": variant, "judge_model": args.judge_model, "summary": summary})
             print(json.dumps(summary, ensure_ascii=False), flush=True)
 

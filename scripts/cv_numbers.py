@@ -28,7 +28,12 @@ def main() -> None:
     else:
         print("Forecast: results/forecast_backtest.json missing (run scripts/download_data.sh).")
 
-    for tag, label in (("", "test split, 20 templated questions"), ("_hard", "hard split, 20 hand-written questions")):
+    sets = (
+        ("_real", "real split, 60 realistic hand-written questions"),
+        ("", "test split, 20 templated questions"),
+        ("_hard", "hard split, 20 hand-written questions"),
+    )
+    for tag, label in sets:
         path = RESULTS / f"llm_benchmark{tag}.json"
         if not path.exists():
             print(f"LLM benchmark ({label}): {path} missing (run scripts/bench.sh).")

@@ -18,9 +18,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sqlalchemy import delete
 
-from lumen.db import Product, Sale, StockLevel, make_session_factory
+from lumen.catalog import assign_names
+from lumen.db import Base, Product, Sale, StockLevel, make_engine, make_session_factory
 
 REVIEW_EVERY_DAYS = 7
 REORDER_POINT_DAYS = 7
@@ -52,17 +52,20 @@ def simulate_stock(demand: np.ndarray) -> tuple[np.ndarray, int]:
 
 def load(data: Path, url: str | None = None) -> dict:
     df = pd.read_csv(data, parse_dates=["date"])
+    engine = make_engine(url)
+    shop_tables = [Base.metadata.tables[t] for t in ("stock_levels", "sales", "products")]
+    Base.metadata.drop_all(engine, tables=shop_tables)  # evaluation runs are kept
     Session = make_session_factory(url)
+    ids_by_category = df.groupby("category")["product_id"].unique().apply(list).to_dict()
+    names = assign_names(ids_by_category)
     as_of = df["date"].max().date()
     lost = 0
     with Session() as s:
-        for model in (Sale, StockLevel, Product):
-            s.execute(delete(model))
         for pid, g in df.groupby("product_id"):
             g = g.sort_values("date")
             sold, on_hand = simulate_stock(g["units"].to_numpy())
             lost += int(g["units"].sum() - sold.sum())
-            s.add(Product(id=pid, category=g["category"].iloc[0], price=float(g["price"].iloc[-1])))
+            s.add(Product(id=pid, category=g["category"].iloc[0], name=names[pid], price=float(g["price"].iloc[-1])))
             s.add_all(
                 Sale(product_id=pid, day=day.date(), units=int(u))
                 for day, u in zip(g["date"], sold, strict=True)

@@ -25,7 +25,7 @@ from lumen import tools as T
 from lumen.checker import unsupported_numbers
 from lumen.db import Product, Sale, StockLevel
 from lumen.llm import ChatFn, load_prompt
-from lumen.tools import TOOLS, ToolError, run_tool, tool_catalog
+from lumen.tools import TOOLS, AmbiguousProductError, ToolError, run_tool, tool_catalog
 
 ABSTAIN = "Je ne peux pas répondre de façon fiable à cette question avec les données disponibles."
 
@@ -68,7 +68,7 @@ def _parse_json(text: str) -> dict:
 
 def route(question: str, chat: ChatFn, model: str, out: CopilotAnswer) -> ToolCall | None:
     version, template = load_prompt("router")
-    system = template.format(tools=json.dumps(tool_catalog(), ensure_ascii=False, indent=1))
+    system = template.format(tools=json.dumps(tool_catalog(), ensure_ascii=False, separators=(",", ":")))
     messages = [{"role": "system", "content": system}, {"role": "user", "content": question}]
     out.valid_json = True  # becomes False if the first answer fails validation
     for _ in range(2):
@@ -127,6 +127,12 @@ def answer_pipeline(s: Session, question: str, chat: ChatFn, model: str) -> Copi
         return out
     try:
         out.result = run_tool(s, call.tool, call.args)
+    except AmbiguousProductError as e:  # several products fit: ask, do not guess
+        out.result = {"candidates": [{"product_id": p, "name": n} for p, n in e.candidates]}
+        names = ", ".join(n for _, n in e.candidates[:-1]) + f" ou {e.candidates[-1][1]}"
+        out.answer = f"Plusieurs produits correspondent à « {e.query} » : {names}. Lequel voulez-vous dire ?"
+        out.abstained, out.failure_type = True, "ambiguous_product"
+        return out
     except (ToolError, ValidationError) as e:
         out.abstained, out.failure_type = True, "tool_error"
         out.result = {"error": str(e)[:200]}
@@ -157,7 +163,7 @@ def shop_table(s: Session) -> tuple[str, str]:
             )
         )
         rate = T._rate(s, p.id)
-        lines.append(f"{p.id} | {p.category} | {p.stock.on_hand} | {int(u7)} | {int(u28)} | {rate}")
+        lines.append(f"{p.id} | {p.name} | {p.category} | {p.stock.on_hand} | {int(u7)} | {int(u28)} | {rate}")
     return str(as_of), "\n".join(lines)
 
 
